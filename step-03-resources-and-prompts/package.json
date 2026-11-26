@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Step 02: a notes MCP server with well-designed tools, on Cloudflare Workers",
+  "description": "Step 03: a notes MCP server with tools, resources and a prompt, on Cloudflare Workers",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
