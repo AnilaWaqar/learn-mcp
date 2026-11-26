@@ -300,6 +300,19 @@ npx wrangler d1 execute AUTH_DB --remote --command "SELECT id, name FROM organiz
 node --env-file=.dev.vars.step-05 scripts/seed.ts <your company id>
 ```
 
+### Testing in Claude and ChatGPT
+
+I connected the deployed server in both apps with one new account (step 05 has its own sign-in database, so my step 04 account doesn't exist here), seeded my company with the sample data on `step-05`, and tried the README's prompts: explain the schema, three business questions, and why the old spreadsheet put a customer in two cities. Both apps answered from the tools.
+
+| App | `clientId` | Method |
+| --- | --- | --- |
+| Claude | `https://claude.ai/oauth/mcp-oauth-client-metadata` | CIMD |
+| ChatGPT | `https://chatgpt.com/oauth/client.json` | CIMD |
+
+Both signed in to the same user and company, so they see the same data: 167 orders and revenue of 24,889.74.
+
+My first try in Claude stopped after discovery: the logs (`npx wrangler tail`) showed Claude reading both discovery documents, but never opening `/api/auth/oauth2/authorize`, so the sign-in window never opened. Removing and re-adding the connector worked. On the next try, "Sign in" said "User not found" because I used my step 04 account; "Create an account" fixed that.
+
 ## Things I learned
 
 - **Check the data before trusting your story about it.** I meant Sara's two cities to be a stale copy, but the arithmetic made every later order say Dubai, so the "contradiction" was just her real history. Querying her rows before normalizing caught it, and I fixed migration 0001 to plant the stale `SO-1122` row. That was only allowed because 0001 had run on nothing but my `dev` branch: I reset it there and re-applied. Once a migration is shared, the fix is always a new migration.
