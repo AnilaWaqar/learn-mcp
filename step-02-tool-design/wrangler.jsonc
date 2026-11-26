@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-02",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The MCP SDK and the agents package use a few Node built-ins.
+  "compatibility_flags": ["nodejs_compat"],
+  // The notes live in Workers KV, not in the Worker's memory, so every copy of
+  // the Worker sees the same notes. Create the namespace with
+  //   npx wrangler kv namespace create NOTES
+  // and paste the "id" it prints below. The id is not a secret, but it is
+  // your account's namespace: in your own fork, replace it with yours.
+  // (wrangler dev and the tests always use a local KV, never this one.)
+  "kv_namespaces": [
+    {
+      "binding": "NOTES",
+      "id": "ae2353546e8d48a886462d003095981f"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
