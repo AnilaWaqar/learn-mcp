@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-04",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The MCP SDK, the agents package and Better Auth use a few Node built-ins.
+  "compatibility_flags": ["nodejs_compat"],
+  // The notes live in Workers KV, not in the Worker's memory, so every copy of
+  // the Worker sees the same notes. Step 04 gets its own namespace, so the
+  // step 03 notes stay as they were while step 03 is graded. Create it with
+  //   npx wrangler kv namespace create NOTES
+  // and paste the "id" it prints below. The id is not a secret, but it is
+  // your account's namespace: in your own fork, replace it with yours.
+  // (wrangler dev and the tests always use a local KV, never this one.)
+  "kv_namespaces": [
+    {
+      "binding": "NOTES",
+      "id": "REPLACE_WITH_YOUR_STEP_04_KV_NAMESPACE_ID"
+    }
+  ],
+  // D1 holds the auth data only: users, sessions, companies, members, OAuth
+  // clients and the token-signing keys. Create it with
+  //   npx wrangler d1 create learn-mcp-step-04-auth
+  // and paste the "database_id" it prints below. Apply the schema with
+  //   npx wrangler d1 migrations apply AUTH_DB --remote
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-04-auth",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "learn-mcp-step-04",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Step 04: the notes MCP server behind OAuth sign-in with Better Auth and D1",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "cf-typegen": "wrangler types",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
+    "auth:schema": "auth generate --config scripts/auth-schema.ts --output scripts/schema.generated.sql",
+    "db:migrate:local": "wrangler d1 migrations apply AUTH_DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply AUTH_DB --remote"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.28",
+    "@better-auth/core": "1.7.28",
+    "@better-auth/mcp": "1.7.28",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.28",
+    "better-call": "1.4.5",
+    "jose": "6.2.18",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.9.2",
+    "auth": "1.7.28",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12",
+    "wrangler": "4.168.0"
+  }
+}

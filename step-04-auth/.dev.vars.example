@@ -1,0 +1,8 @@
+# Local secrets for `wrangler dev` go in .dev.vars (never committed).
+# Copy this file to .dev.vars and replace the placeholder.
+#
+# Better Auth signs cookies and the OAuth query with this, and encrypts the
+# token-signing key stored in D1. Make one with:
+#   node -e "console.log(crypto.randomBytes(32).toString('base64url'))"
+# In production, set it with: npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-me-with-at-least-32-random-characters

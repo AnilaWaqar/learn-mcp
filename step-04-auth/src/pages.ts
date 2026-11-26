@@ -1,0 +1,215 @@
+// The two pages a user sees while connecting the server from Claude or
+// ChatGPT. Better Auth runs the OAuth flow; these pages only collect the
+// user's answer and post it back:
+//
+//   1. The app opens /api/auth/oauth2/authorize. With no session, Better Auth
+//      redirects to /sign-in?...&sig=... (the OAuth request, signed).
+//   2. The user signs in or creates an account. The page posts the details
+//      with that signed query (oauth_query), and Better Auth answers with the
+//      next URL: usually /consent.
+//   3. The user allows or denies access. Better Auth answers with the app's
+//      redirect URL, carrying the authorization code, and the app swaps the
+//      code for an access token.
+//
+// Plain HTML and a small script, so there's nothing to build. The script is
+// served as its own file, which lets the pages use a strict content security
+// policy (no inline scripts at all).
+
+import { AUTH_BASE_PATH, CONSENT_PAGE, SIGN_IN_PAGE } from "./auth-options";
+
+export const PAGES_SCRIPT = "/auth-pages.js";
+
+const SECURITY_HEADERS = {
+  // Scripts only from this origin; no inline scripts, frames or plugins.
+  "Content-Security-Policy":
+    "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  // frame-ancestors above stops other sites framing the consent page (clickjacking).
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Cache-Control": "no-store",
+};
+
+const STYLE = `
+  body { font-family: system-ui, sans-serif; max-width: 26rem; margin: 4rem auto; padding: 0 1rem; color: #1f2328; }
+  h1 { font-size: 1.4rem; }
+  label { display: block; margin: 0.8rem 0 0.2rem; }
+  input { width: 100%; padding: 0.5rem; box-sizing: border-box; font-size: 1rem; }
+  button { margin-top: 1rem; padding: 0.55rem 1rem; font-size: 1rem; cursor: pointer; }
+  .secondary { background: none; border: none; color: #0969da; padding: 0; text-decoration: underline; }
+  .error { color: #cf222e; min-height: 1.2rem; }
+  .muted { color: #59636e; font-size: 0.9rem; word-break: break-all; }
+  [hidden] { display: none; }
+  @media (prefers-color-scheme: dark) { body { background: #0d1117; color: #e6edf3; } .muted { color: #9198a1; } }
+`;
+
+function page(title: string, body: string): Response {
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<style>${STYLE}</style>
+<script src="${PAGES_SCRIPT}" defer></script>
+</head>
+<body>
+${body}
+</body>
+</html>`;
+  return new Response(html, {
+    headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS },
+  });
+}
+
+export function signInPage(): Response {
+  return page(
+    "Sign in to Notes",
+    `<main data-page="sign-in">
+  <h1 id="heading">Sign in to Notes</h1>
+  <form id="form">
+    <div id="name-field" hidden>
+      <label for="name">Your name</label>
+      <input id="name" name="name" autocomplete="name" maxlength="100">
+    </div>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="email" required maxlength="254">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128">
+    <p class="error" id="error" role="alert"></p>
+    <button type="submit" id="submit">Sign in</button>
+  </form>
+  <p><button type="button" class="secondary" id="toggle">New here? Create an account</button></p>
+</main>`,
+  );
+}
+
+export function consentPage(): Response {
+  return page(
+    "Allow access to your notes?",
+    `<main data-page="consent">
+  <h1>Allow access to your notes?</h1>
+  <p><strong id="client-name">An app</strong> wants to use your notes: list, read, create and delete them.</p>
+  <p>If you allow it, you'll be sent back to <strong id="redirect-host"></strong>. Only continue if that's the app you're connecting.</p>
+  <p class="muted">App ID: <span id="client-id"></span></p>
+  <p class="muted">Requested access: <span id="scopes"></span></p>
+  <p class="error" id="error" role="alert"></p>
+  <button type="button" id="allow">Allow</button>
+  <button type="button" id="deny">Deny</button>
+</main>`,
+  );
+}
+
+// Runs in the user's browser. Every value from the URL or the server is put
+// on the page with textContent, never as HTML, so it can't inject markup.
+const SCRIPT = `
+"use strict";
+const AUTH = ${JSON.stringify(AUTH_BASE_PATH)};
+// The signed OAuth request Better Auth put in this page's URL. Sending it back
+// tells Better Auth which authorization request to continue.
+const oauthQuery = location.search.slice(1);
+
+async function post(path, body) {
+  const response = await fetch(AUTH + path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...body, oauth_query: oauthQuery }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || data.error_description || "Something went wrong. Try again.");
+  return data;
+}
+
+// Better Auth answers with the next step's URL: one of our pages, or the
+// app's redirect URI, which Better Auth has already checked against the URIs
+// the app registered. The answer comes from our own origin, so we follow it.
+function go(data) {
+  if (data && typeof data.url === "string") location.assign(data.url);
+  else showError("Signed in, but the app didn't continue. Close this window and connect again.");
+}
+
+function showError(message) {
+  document.getElementById("error").textContent = message;
+}
+
+function signIn() {
+  let creating = false;
+  const form = document.getElementById("form");
+  const toggle = document.getElementById("toggle");
+  toggle.addEventListener("click", () => {
+    creating = !creating;
+    document.getElementById("name-field").hidden = !creating;
+    document.getElementById("name").required = creating;
+    document.getElementById("heading").textContent = creating ? "Create your Notes account" : "Sign in to Notes";
+    document.getElementById("submit").textContent = creating ? "Create account" : "Sign in";
+    document.getElementById("password").autocomplete = creating ? "new-password" : "current-password";
+    toggle.textContent = creating ? "Already have an account? Sign in" : "New here? Create an account";
+    showError("");
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    showError("");
+    const email = form.email.value.trim();
+    const password = form.password.value;
+    try {
+      const data = creating
+        ? await post("/sign-up/email", { name: form.name.value.trim(), email, password })
+        : await post("/sign-in/email", { email, password });
+      go(data);
+    } catch (error) {
+      showError(error.message);
+    }
+  });
+}
+
+async function consent() {
+  const params = new URLSearchParams(location.search);
+  const clientId = params.get("client_id") || "";
+  document.getElementById("client-id").textContent = clientId;
+  document.getElementById("scopes").textContent = (params.get("scope") || "none").split(" ").join(", ");
+  // The app chooses its own name, and anyone can register an app called
+  // "Claude". Where the code goes can't be faked: Better Auth signed this
+  // redirect_uri and checked it against the app's registration. So the page
+  // shows that site, as well as the app's ID.
+  let redirectHost = "an unknown site";
+  try {
+    redirectHost = new URL(params.get("redirect_uri") || "").host || redirectHost;
+  } catch {}
+  document.getElementById("redirect-host").textContent = redirectHost;
+  fetch(AUTH + "/oauth2/public-client?client_id=" + encodeURIComponent(clientId), { credentials: "same-origin" })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((client) => {
+      if (client && client.client_name) document.getElementById("client-name").textContent = client.client_name;
+    })
+    .catch(() => {});
+
+  for (const [id, accept] of [["allow", true], ["deny", false]]) {
+    document.getElementById(id).addEventListener("click", async () => {
+      showError("");
+      try {
+        go(await post("/oauth2/consent", { accept }));
+      } catch (error) {
+        showError(error.message);
+      }
+    });
+  }
+}
+
+const current = document.querySelector("main")?.dataset.page;
+if (current === "sign-in") signIn();
+if (current === "consent") consent();
+`;
+
+export function pagesScript(): Response {
+  return new Response(SCRIPT, {
+    headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+// Which page, if any, this path is.
+export function servePage(pathname: string): Response | null {
+  if (pathname === SIGN_IN_PAGE) return signInPage();
+  if (pathname === CONSENT_PAGE) return consentPage();
+  if (pathname === PAGES_SCRIPT) return pagesScript();
+  return null;
+}
