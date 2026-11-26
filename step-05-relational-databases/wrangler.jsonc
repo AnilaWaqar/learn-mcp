@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-05",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The MCP SDK, the agents package and Better Auth use a few Node built-ins.
+  "compatibility_flags": ["nodejs_compat"],
+  // D1 holds the auth data only: users, sessions, companies, members, OAuth
+  // clients and the token-signing keys. Create it with
+  //   npx wrangler d1 create learn-mcp-step-05-auth
+  // and paste the "database_id" it prints below. Apply the schema with
+  //   npx wrangler d1 migrations apply AUTH_DB --remote
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-05-auth",
+      "database_id": "REPLACE_WITH_YOUR_STEP_05_D1_DATABASE_ID",
+      "migrations_dir": "auth-migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

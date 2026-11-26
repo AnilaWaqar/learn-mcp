@@ -1,0 +1,64 @@
+import { requireMcpAuth } from "@better-auth/mcp";
+import { createMcpHandler } from "agents/mcp/server";
+import { AUTH_BASE_PATH, mcpResourceUrl } from "./auth-options";
+import { createAuth } from "./auth";
+import { callerFromAuthInfo, resolveCaller, toAuthInfo } from "./identity";
+import { servePage } from "./pages";
+import { createServer } from "./server";
+
+// Created once, when the Worker starts. The handler holds no request data:
+// for every request it calls the factory to get a brand-new McpServer, built
+// for the caller that index.ts verified (passed in as authInfo).
+const mcpHandler = createMcpHandler(({ authInfo }) => createServer(callerFromAuthInfo(authInfo)), {
+  route: "/mcp",
+  // Errors the handler catches (including a notification it couldn't deliver)
+  // go to the Worker's logs instead of disappearing.
+  onerror: (error) => console.error("mcp handler error", error),
+});
+
+// A JSON-RPC error for refusals that happen after the token checked out
+// (the user left the company, or the token lacks a company).
+function refusal(status: 401 | 403, message: string): Response {
+  return Response.json({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }, { status });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    // The sign-in and consent pages, and their script.
+    const pageResponse = servePage(url.pathname);
+    if (pageResponse) return pageResponse;
+
+    // Better Auth: sign-in, OAuth endpoints and the discovery documents
+    // (/.well-known/oauth-protected-resource/mcp and
+    // /.well-known/oauth-authorization-server/api/auth).
+    if (url.pathname.startsWith(`${AUTH_BASE_PATH}/`) || url.pathname.startsWith("/.well-known/")) {
+      return createAuth(env, url.origin).handler(request);
+    }
+
+    if (url.pathname === "/mcp") {
+      // Browser preflight requests carry no token; the MCP handler answers them.
+      if (request.method === "OPTIONS") return mcpHandler(request, env, ctx);
+
+      const auth = createAuth(env, url.origin);
+      // requireMcpAuth checks the bearer token's signature, issuer, expiry and
+      // audience (it must be issued for this exact /mcp URL). Without a valid
+      // token it answers 401 with a WWW-Authenticate header that points the
+      // client at our discovery document, which starts the sign-in flow.
+      const protectedMcp = requireMcpAuth(
+        auth,
+        async (verifiedRequest, claims) => {
+          const result = await resolveCaller(env.AUTH_DB, claims);
+          if (!result.ok) return refusal(result.status, result.message);
+          const token = (verifiedRequest.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+          return mcpHandler.fetch(verifiedRequest, { authInfo: toAuthInfo(token, claims, result.caller) });
+        },
+        { resource: mcpResourceUrl(url.origin) },
+      );
+      return protectedMcp(request);
+    }
+
+    return new Response("Not Found", { status: 404 });
+  },
+} satisfies ExportedHandler<Env>;
