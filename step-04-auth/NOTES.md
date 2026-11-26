@@ -75,14 +75,16 @@ npm.cmd install
 ```
 
 ```powershell
-npx wrangler kv namespace create NOTES
+npx wrangler kv namespace create learn-mcp-step-04-notes
 ```
+
+(Step 03's namespace is already titled `NOTES`, so this one needs its own title. The binding in `wrangler.jsonc` is still `NOTES`.)
 
 ```powershell
 npx wrangler d1 create learn-mcp-step-04-auth
 ```
 
-Paste the two IDs these print into `wrangler.jsonc`, replacing `REPLACE_WITH_YOUR_STEP_04_KV_NAMESPACE_ID` and `REPLACE_WITH_YOUR_D1_DATABASE_ID`. Then:
+Paste the two IDs these print into `wrangler.jsonc` (the KV `id` and the D1 `database_id`), replacing the ones there, which belong to my account. Then:
 
 ```powershell
 npm.cmd run db:migrate:remote

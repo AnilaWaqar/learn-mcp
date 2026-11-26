@@ -9,14 +9,15 @@
   // The notes live in Workers KV, not in the Worker's memory, so every copy of
   // the Worker sees the same notes. Step 04 gets its own namespace, so the
   // step 03 notes stay as they were while step 03 is graded. Create it with
-  //   npx wrangler kv namespace create NOTES
-  // and paste the "id" it prints below. The id is not a secret, but it is
+  //   npx wrangler kv namespace create learn-mcp-step-04-notes
+  // (its own title: step 03's namespace is already called NOTES) and paste
+  // the "id" it prints below. The binding name stays NOTES. The id is not a secret, but it is
   // your account's namespace: in your own fork, replace it with yours.
   // (wrangler dev and the tests always use a local KV, never this one.)
   "kv_namespaces": [
     {
       "binding": "NOTES",
-      "id": "REPLACE_WITH_YOUR_STEP_04_KV_NAMESPACE_ID"
+      "id": "8da387e0caa8445989137557e1ba79f0"
     }
   ],
   // D1 holds the auth data only: users, sessions, companies, members, OAuth
@@ -28,7 +29,7 @@
     {
       "binding": "AUTH_DB",
       "database_name": "learn-mcp-step-04-auth",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_id": "dc921467-b91b-46a4-8570-dbf10898011c",
       "migrations_dir": "migrations"
     }
   ],
