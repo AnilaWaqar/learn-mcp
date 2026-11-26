@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    // Only the types listed here or in "include"; no stray @types packages.
+    "types": []
+  },
+  // worker-configuration.d.ts (from `npm run cf-typegen`) defines Env and the Workers runtime.
+  "include": ["src/**/*.ts", "worker-configuration.d.ts"]
+}
