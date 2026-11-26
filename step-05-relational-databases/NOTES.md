@@ -254,6 +254,52 @@ The ten questions: `monthly_revenue`, `top_products`, `best_customers`, `revenue
 - A database failure becomes "The database couldn't complete … Try again in a moment". The real error goes only to the Worker's logs.
 - The sign-in and consent pages now say "Sales data" instead of "Notes".
 
+## Deploy
+
+The deployed Worker is `learn-mcp-step-05`, with its own D1 database for sign-in (`learn-mcp-step-05-auth`, so step 04's users stay separate) and the Neon **`step-05`** branch for sales data. I keep that branch's connection string in `.dev.vars.step-05` (gitignored, like `.dev.vars`), so the migrations can run on it without touching `dev`. From `step-05-relational-databases/`:
+
+```powershell
+npx wrangler d1 create learn-mcp-step-05-auth
+```
+
+(Paste the `database_id` it prints into `wrangler.jsonc`.)
+
+```powershell
+npm.cmd run auth:migrate:remote
+```
+
+```powershell
+node --env-file=.dev.vars.step-05 scripts/migrate.ts
+```
+
+```powershell
+npx wrangler secret put DATABASE_URL
+```
+
+(Paste the `step-05` branch's pooled connection string.)
+
+```powershell
+npx wrangler secret put BETTER_AUTH_SECRET
+```
+
+```powershell
+npm.cmd run deploy
+```
+
+The migrations ran cleanly on the fresh `step-05` branch (all six applied), and it holds the same data as `dev`: 167 orders and revenue of 24,889.74.
+
+**Set the secrets before the first deploy.** I deployed first, and for a few seconds the new Worker ran without `BETTER_AUTH_SECRET`. Step 04's check refused to run without it, so `/mcp` answered 500 until the secret reached every Cloudflare location. That's the check doing its job (failing closed), but setting the secrets first avoids the gap. On a brand-new Worker, `wrangler secret put` asks to create it first.
+
+After you sign in from Claude or ChatGPT, your company has no sales data yet. Load the sample data into it, against the `step-05` branch:
+
+```powershell
+npx wrangler d1 execute AUTH_DB --remote --command "SELECT id, name FROM organization"
+```
+
+```powershell
+node --env-file=.dev.vars.step-05 scripts/seed.ts <your company id>
+```
+
 ## Things I learned
 
 - **Check the data before trusting your story about it.** I meant Sara's two cities to be a stale copy, but the arithmetic made every later order say Dubai, so the "contradiction" was just her real history. Querying her rows before normalizing caught it, and I fixed migration 0001 to plant the stale `SO-1122` row. That was only allowed because 0001 had run on nothing but my `dev` branch: I reset it there and re-applied. Once a migration is shared, the fix is always a new migration.
