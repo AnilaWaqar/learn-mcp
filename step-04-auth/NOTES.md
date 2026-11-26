@@ -64,7 +64,16 @@ The server advertises both: `client_id_metadata_document_supported: true` and a 
 npx wrangler d1 execute AUTH_DB --remote --command "SELECT clientId, name FROM oauthClient"
 ```
 
-A `clientId` that is an `https://` URL means the app used CIMD; a random string means it registered with DCR. *(Record what you see for Claude and ChatGPT here once you've connected both.)*
+A `clientId` that is an `https://` URL means the app used CIMD; a random string means it registered with DCR.
+
+What I saw after connecting both apps to the deployed server (26 November 2026):
+
+| App | `clientId` | Method |
+| --- | --- | --- |
+| Claude | `https://claude.ai/oauth/mcp-oauth-client-metadata` | CIMD |
+| ChatGPT | `https://chatgpt.com/oauth/client.json` | CIMD |
+
+Both apps used CIMD, so neither one registered through DCR. Claude's "Add custom connector" dialog detected this by itself: it pre-selected "Use Claude's published identity (CIMD)" and "Sign in now". The DCR endpoint stays as the fallback the spec allows, for clients that don't support CIMD yet.
 
 ## Set up and deploy
 
