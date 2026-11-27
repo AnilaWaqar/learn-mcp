@@ -14,6 +14,9 @@
 import postgres from "postgres";
 
 export type Sql = postgres.Sql;
+// A connection inside a transaction: what forTenant (src/tenant.ts) hands to
+// every query.
+export type Tx = postgres.TransactionSql;
 
 // Called per request: Workers don't allow one request to reuse another's
 // connection, and creating the client is cheap because Hyperdrive holds the

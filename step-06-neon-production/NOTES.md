@@ -2,7 +2,7 @@
 
 The step 05 sales server, made ready for real clients: Hyperdrive in front of Neon, a least-privilege database role, paged and transactional tools, and row-level security.
 
-*(This file grows as the step is built. Done so far: README prompts 1 to 5.)*
+*(This file grows as the step is built. Done so far: README prompts 1 to 6.)*
 
 ## Branches
 
@@ -164,6 +164,80 @@ If anything fails at any point, Postgres rolls back the whole transaction: there
 - **Tenant isolation:** Bob can't create an order for Alice's customer; to him she doesn't exist.
 - Bad input is refused with a hint: no lines, 21 lines, quantity 0, a non-email, the same product twice.
 
+## Row-level security
+
+Until now, keeping companies apart depended on every query remembering `WHERE org_id = …`. One forgotten filter and one company sees another's orders. Row-level security (RLS) makes **Postgres itself** add that filter to every query, as a second guard behind the code.
+
+### The policies (`0008_row_level_security.sql`)
+
+On all five business tables:
+
+```sql
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.orders FORCE  ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation ON public.orders
+  FOR ALL TO stockroom_app
+  USING      (org_id = current_setting('app.tenant_id', true))
+  WITH CHECK (org_id = current_setting('app.tenant_id', true));
+```
+
+- **`USING`** decides which rows a query may **see** (and so read, or try to change).
+- **`WITH CHECK`** decides which rows a query may **write**.
+- **`ENABLE`** turns RLS on; **`FORCE`** applies it even to a table's owner, so no role that owns a table skips it by accident. (`neondb_owner` still skips it through `BYPASSRLS`; it's for migrations only, and the Worker never uses it.)
+- **It fails closed.** With no company set, `current_setting('app.tenant_id', true)` is empty, `org_id = ''` is never true, and the query sees nothing and can write nothing.
+- The GRANTs from `0007` still decide **what** the role may do (read, add orders); the policy decides **whose** rows.
+- `staging.flat_sales` has no RLS: it's the shared demo spreadsheet, with no `org_id` and no company's data.
+
+### `forTenant`: one place that sets the company (`src/tenant.ts`)
+
+```ts
+forTenant(sql, caller.orgId, (tx) => listOrders(tx, ...))
+```
+
+opens a transaction, runs `SELECT set_config('app.tenant_id', $1, true)` with the company from the **verified token** (as a parameter, never pasted into SQL), runs the tool's queries, and commits, or rolls everything back if they throw. The `true` means **for this transaction only**: Hyperdrive hands connections from one request to the next, and a session-wide setting could follow a connection into another company's request. A test proves it: after the transaction, the same connection has no company and sees no orders.
+
+**Every tool uses it**, and the type checker enforces that: every query in `src/sales.ts` takes a `Tx` (a transaction), not a plain connection, so a query can't even be called outside a transaction. `create_order` no longer opens its own transaction; it runs inside the tool's `forTenant` one.
+
+The tools also **keep their own `WHERE org_id = …`**. That's defense in depth: two independent guards, so one bug in either still leaks nothing.
+
+One consequence: inside a transaction, a statement that fails **aborts everything after it**. `compare_designs` deliberately runs a query that fails (summing the spreadsheet's `'4.50, 6.00'` cells), so that query now runs in a **savepoint**: a mark inside the transaction that only it is rolled back to.
+
+### What RLS doesn't cover (book lesson 19.10)
+
+| Gap | How it's closed |
+| --- | --- |
+| **The company in every key** | Since step 05: every primary and foreign key starts with `org_id`. |
+| **"Not found" giving away that a row exists** | `create_order` answers exactly the same for another company's customer as for an email that doesn't exist (tested). The RLS-hidden row and the missing row look identical. |
+| **Roles that skip RLS** | The Worker connects only as `stockroom_app` (`NOBYPASSRLS`, tested). |
+| **`SECURITY DEFINER` functions** (they run as their owner, who bypasses RLS) | None exist in `public` or `staging`; a test keeps it that way. |
+| **Caches** | Hyperdrive query caching is off (prompt 3). |
+| **Rows in logs and errors** | A postgres.js error carries the query's **parameters** and the failing **row** (`Key (org_id, email)=(…, sara@…)`). `safeErrorFields` logs only the error code, table and constraint. The model only ever sees a generic message. Tested. |
+
+### The data matrix (book lesson 19.12): `test/tenant-matrix.test.ts`
+
+Two companies with **different** data, so a leak shows: Alice gets the demo sales, Bob a small set of his own (Bob Widget, Bob Category, `bob.customer@bob.example`). Three layers:
+
+| Layer | Acts as | Checks |
+| --- | --- | --- |
+| **1. Tables** | `stockroom_app` through Hyperdrive, with RLS | Each company sees all of its own rows in each of the 5 tables and none of the other's; with no company set, nothing at all; writing a row into the other company is refused; the setting doesn't outlive its transaction. |
+| **2. Tools** | Signed-in users, through `/mcp` | Each company calls **every** tool (all 10 questions, all 5 comparisons, paging, filters, every grouping, `create_order` with the other's customer, the member list): about 60 calls. No reply contains anything of the other company's. Each still sees its own data. A test fails if the server lists a tool the matrix doesn't cover. |
+| **3. The code's own filters** | The owner, who **bypasses** RLS | Every query function still returns only the caller's company. If RLS were ever off, the code alone would hold. |
+
+Writing it, the matrix flagged three "leaks" that weren't: `create_order` repeating the email **the caller typed** in its error, and `describe_schema` showing `SO-1001`, which is only the example in a column comment. I fixed the matrix (ignore what the caller sent in; use a marker that's only in the data), not the server.
+
+### The planted bugs
+
+Each is added on purpose inside a test, must be caught, and is removed again:
+
+| Bug | Caught by | Result |
+| --- | --- | --- |
+| **1. A query with no `WHERE` clause** (a "top customers" that forgot `org_id`) | Layer 3 | Bob's customer shows up in Alice's answer: caught. Through RLS the same buggy query still hides Bob's rows, which is exactly why there are two guards. |
+| **2. A policy whose `WITH CHECK` allows anything** | Layer 1, writes | Alice can write an order into Bob's company: caught. The policy is restored and the matrix passes again. |
+| **3. A query run outside `forTenant`** | Layer 1, reads | RLS fails closed, so nothing leaks, but each company's own data is missing: reported as "Alice can't see their own orders". |
+
+**Why bug 2 isn't "a policy without `WITH CHECK`"**, as the README phrases it: in Postgres, a `FOR ALL` policy with no `WITH CHECK` **reuses its `USING` expression** for writes, so leaving it out doesn't open a hole. The real-world mistake is a check that allows everything, `WITH CHECK (true)`, so that's the one planted.
+
 ## Run and test
 
 ```powershell
@@ -174,4 +248,4 @@ npm.cmd test
 npm.cmd run typecheck
 ```
 
-`npm.cmd test` runs 82 tests, all passing three times in a row. The database tests use `.dev.vars` and are skipped without it. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.
+`npm.cmd test` runs 96 tests (including the data matrix), all passing on repeated runs. The database tests use `.dev.vars` and are skipped without it. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.

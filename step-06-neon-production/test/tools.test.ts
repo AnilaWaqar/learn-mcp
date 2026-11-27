@@ -4,6 +4,7 @@ import { env, exports } from "cloudflare:workers";
 import { createMcpHandler } from "agents/mcp/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Sql } from "../src/db";
+import { safeErrorFields } from "../src/errors";
 import { registerSalesTools } from "../src/sales-tools";
 import { connectUser, type ConnectedUser } from "./auth";
 import { bearer, mcpRequest, readReply, toolCall, type JsonRpcResponse } from "./mcp";
@@ -153,5 +154,27 @@ describe("a database failure", () => {
     } finally {
       logged.mockRestore();
     }
+  });
+
+  it("logs what failed, never with which data (no parameters, row values or messages from Postgres)", () => {
+    // The shape of a postgres.js error for a duplicate customer email.
+    const pgError = Object.assign(new Error('duplicate key value violates unique constraint "customers_org_id_email_key"'), {
+      severity: "ERROR",
+      code: "23505",
+      table_name: "customers",
+      constraint_name: "customers_org_id_email_key",
+      detail: "Key (org_id, email)=(org_abc123, sara.malik@example.com) already exists.",
+      query: "INSERT INTO public.customers ... VALUES ($1, $2, $3, $4)",
+      parameters: ["org_abc123", "Sara Malik", "sara.malik@example.com", "Dubai"],
+    });
+    const logged = safeErrorFields(pgError);
+    expect(logged).toEqual({
+      kind: "postgres",
+      code: "23505",
+      severity: "ERROR",
+      table_name: "customers",
+      constraint_name: "customers_org_id_email_key",
+    });
+    expect(JSON.stringify(logged)).not.toMatch(/sara|org_abc123|Dubai/);
   });
 });

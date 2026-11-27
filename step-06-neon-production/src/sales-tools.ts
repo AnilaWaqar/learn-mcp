@@ -1,8 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Sql } from "./db";
-import { toolError, withDatabase } from "./errors";
+import type { Sql, Tx } from "./db";
+import { safeErrorFields, toolError, withDatabase } from "./errors";
 import type { Caller } from "./identity";
+import { forTenant } from "./tenant";
 import {
   BUSINESS_QUESTIONS,
   COMPARISONS,
@@ -61,6 +62,10 @@ const NO_DATA_HINT =
   "(npm run db:seed in the server project).";
 
 export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Caller): void {
+  // Every tool runs its queries through this: one transaction with the
+  // caller's company set, so row-level security shows only that company's rows.
+  const inTenant = <T>(work: (tx: Tx) => Promise<T>): Promise<T> => forTenant(sql(), caller.orgId, work);
+
   server.registerTool(
     "describe_schema",
     {
@@ -97,7 +102,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
     },
     async ({ table }) =>
       withDatabase("describe_schema", "Try again in a moment.", async () => {
-        const tables = await describeSchema(sql(), caller.orgId, table);
+        const tables = await inTenant((tx) => describeSchema(tx, caller.orgId, table));
         const lines = tables.map(
           (t) =>
             `${t.name} (${t.rowsInYourCompany} rows in your company): ${t.description}\n` +
@@ -153,7 +158,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
     async ({ question, year, limit }) =>
       withDatabase("answer_business_question", "Try again in a moment.", async () => {
         const definition = BUSINESS_QUESTIONS[question];
-        const rows = await definition.run(sql(), { orgId: caller.orgId, year: year ?? null, limit });
+        const rows = await inTenant((tx) => definition.run(tx, { orgId: caller.orgId, year: year ?? null, limit }));
         const period = year ? ` in ${year}` : "";
         const text =
           rows.length === 0
@@ -198,7 +203,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
     },
     async ({ comparison }) =>
       withDatabase("compare_designs", "Try again in a moment.", async () => {
-        const result = await compareDesigns(sql(), caller.orgId, comparison);
+        const result = await inTenant((tx) => compareDesigns(tx, caller.orgId, comparison));
         const show = (rows: Record<string, unknown>[]) =>
           rows.length === 0 ? "  (no rows)" : rows.map((row) => `  - ${JSON.stringify(row)}`).join("\n");
         const text =
@@ -266,12 +271,14 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
         return toolError("That cursor isn't one list_orders made. Call list_orders without a cursor to start again.");
       }
       return withDatabase("list_orders", "Try again in a moment.", async () => {
-        const page = await listOrders(
-          sql(),
-          caller.orgId,
-          { from: from ?? null, to: to ?? null, customerEmail: customer_email ?? null, product: product ?? null },
-          limit,
-          after,
+        const page = await inTenant((tx) =>
+          listOrders(
+            tx,
+            caller.orgId,
+            { from: from ?? null, to: to ?? null, customerEmail: customer_email ?? null, product: product ?? null },
+            limit,
+            after,
+          ),
         );
         const filtered = Boolean(from || to || customer_email || product);
         let text: string;
@@ -330,9 +337,11 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
     async ({ group_by, from, to, limit }) =>
       withDatabase("get_sales_summary", "Try again in a moment.", async () => {
         const range = { from: from ?? null, to: to ?? null };
-        const db = sql();
-        const rows = await salesSummary(db, caller.orgId, { groupBy: group_by, ...range, limit });
-        const totals = await salesTotals(db, caller.orgId, range);
+        // Both queries in one transaction: the rows and the totals see the same data.
+        const { rows, totals } = await inTenant(async (tx) => ({
+          rows: await salesSummary(tx, caller.orgId, { groupBy: group_by, ...range, limit }),
+          totals: await salesTotals(tx, caller.orgId, range),
+        }));
         const period = from || to ? ` (${from ?? "start"} to ${to ?? "today"})` : "";
         const text =
           rows.length === 0
@@ -412,7 +421,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
     },
     async ({ customer_email, lines }) => {
       try {
-        const order = await createOrder(sql(), caller.orgId, customer_email, lines);
+        const order = await inTenant((tx) => createOrder(tx, caller.orgId, customer_email, lines));
         const text =
           `Created order ${order.order_id} for ${order.customer} on ${order.order_date}, total ${order.total}:\n` +
           order.lines.map((l) => `- ${l.quantity} × ${l.product} at ${l.unit_price} = ${l.line_total}`).join("\n");
@@ -421,7 +430,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
         // A problem with the request: say exactly how to fix it. Nothing was written.
         if (error instanceof OrderRejected) return toolError(error.message);
         // Anything else is the database: a safe message, the details only in the logs.
-        console.error("create_order: database error", error);
+        console.error("create_order: database error", safeErrorFields(error));
         return toolError(
           "The database couldn't create the order right now, and nothing was saved. " +
             "Use list_orders to check, then try again in a moment.",

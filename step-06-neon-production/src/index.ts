@@ -2,6 +2,7 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "agents/mcp/server";
 import { AUTH_BASE_PATH, mcpResourceUrl } from "./auth-options";
 import { createAuth } from "./auth";
+import { safeErrorFields } from "./errors";
 import { callerFromAuthInfo, resolveCaller, toAuthInfo } from "./identity";
 import { servePage } from "./pages";
 import { createServer } from "./server";
@@ -13,7 +14,7 @@ const mcpHandler = createMcpHandler(({ authInfo }) => createServer(callerFromAut
   route: "/mcp",
   // Errors the handler catches (including a notification it couldn't deliver)
   // go to the Worker's logs instead of disappearing.
-  onerror: (error) => console.error("mcp handler error", error),
+  onerror: (error) => console.error("mcp handler error", safeErrorFields(error)),
 });
 
 // A JSON-RPC error for refusals that happen after the token checked out

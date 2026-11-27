@@ -11,7 +11,7 @@
 // Money comes back from Postgres as `numeric`, which the driver returns as a
 // string to avoid rounding. We round to cents in SQL and cast to float8, so
 // the tools return plain numbers.
-import type { Sql } from "./db";
+import type { Tx } from "./db";
 
 type Row = Record<string, string | number | boolean | null>;
 
@@ -36,7 +36,7 @@ export interface TableDescription {
 
 // Read from Postgres's own catalog, so the description is always the real,
 // current schema (and its COMMENTs from migration 0006).
-export async function describeSchema(sql: Sql, orgId: string, only?: SalesTable): Promise<TableDescription[]> {
+export async function describeSchema(sql: Tx, orgId: string, only?: SalesTable): Promise<TableDescription[]> {
   const tables: string[] = only ? [only] : [...SALES_TABLES];
 
   const columns = await sql`
@@ -120,7 +120,7 @@ interface QuestionDefinition {
   description: string;
   // Whether `limit` changes the answer (for the reply text).
   usesLimit: boolean;
-  run: (sql: Sql, input: QuestionInput) => Promise<Row[]>;
+  run: (sql: Tx, input: QuestionInput) => Promise<Row[]>;
 }
 
 export const BUSINESS_QUESTIONS: Record<Question, QuestionDefinition> = {
@@ -288,7 +288,7 @@ const MAX_MONTHS = 120;
 // product or customer. Months are oldest first; products and customers are
 // ranked by revenue. The same order and line filters as every other query.
 export async function salesSummary(
-  sql: Sql,
+  sql: Tx,
   orgId: string,
   { groupBy, from, to, limit }: { groupBy: SummaryGroup } & DateRange & { limit: number },
 ): Promise<Row[]> {
@@ -345,7 +345,7 @@ export async function salesSummary(
 }
 
 // The whole range in one row, so a summary can say "out of how much".
-export async function salesTotals(sql: Sql, orgId: string, { from, to }: DateRange): Promise<Row> {
+export async function salesTotals(sql: Tx, orgId: string, { from, to }: DateRange): Promise<Row> {
   const [row] = await sql`
     SELECT count(DISTINCT o.order_id)::int                         AS orders,
            coalesce(sum(oi.quantity), 0)::int                      AS units_sold,
@@ -408,7 +408,7 @@ export interface OrderPage {
 // comes back, there's a next page, and the cursor points after the last order
 // shown.
 export async function listOrders(
-  sql: Sql,
+  sql: Tx,
   orgId: string,
   filters: OrderFilters,
   limit: number,
@@ -474,7 +474,8 @@ export interface CreatedOrder {
 // can fix; nothing has been written when it's thrown.
 export class OrderRejected extends Error {}
 
-// Creates one order with its lines, all in ONE transaction: if anything fails
+// Creates one order with its lines. It runs inside the caller's forTenant
+// transaction, so everything here is ONE transaction: if anything fails
 // halfway (a product that doesn't exist, a constraint, the database going
 // away), Postgres rolls the whole thing back and no half-order is left.
 //
@@ -482,12 +483,12 @@ export class OrderRejected extends Error {}
 // moment: the "copy on purpose" from step 5, so a later price change never
 // rewrites this sale.
 export async function createOrder(
-  sql: Sql,
+  tx: Tx,
   orgId: string,
   customerEmail: string,
   lines: NewOrderLine[],
 ): Promise<CreatedOrder> {
-  return sql.begin(async (tx) => {
+  {
     // 1. The customer, in this company only.
     const [customer] = await tx<{ customer_id: number; name: string; email: string }[]>`
       SELECT customer_id, name, email
@@ -556,7 +557,7 @@ export async function createOrder(
       lines: created,
       total,
     };
-  });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -591,7 +592,7 @@ export const COMPARISON_DESCRIPTIONS: Record<Comparison, string> = {
   total_revenue: "total revenue: the spreadsheet can't even add it up (first normal form)",
 };
 
-export async function compareDesigns(sql: Sql, orgId: string, comparison: Comparison): Promise<ComparisonResult> {
+export async function compareDesigns(sql: Tx, orgId: string, comparison: Comparison): Promise<ComparisonResult> {
   switch (comparison) {
     case "customer_cities": {
       const flat = (await sql`
@@ -691,11 +692,15 @@ export async function compareDesigns(sql: Sql, orgId: string, comparison: Compar
     }
     case "total_revenue": {
       // The spreadsheet can't compute it at all: some price cells are lists.
+      // This query is EXPECTED to fail. Inside a transaction, a failed
+      // statement would abort everything after it, so it runs in a savepoint:
+      // a mark inside the transaction that only this query is rolled back to.
       let flatError: string | null = null;
       let flatRevenue: number | null = null;
       try {
-        const [row] = await sql`
-          SELECT sum(unit_price::numeric * quantity::integer)::float8 AS revenue FROM staging.flat_sales`;
+        const [row] = await sql.savepoint(
+          (sp) => sp`SELECT sum(unit_price::numeric * quantity::integer)::float8 AS revenue FROM staging.flat_sales`,
+        );
         flatRevenue = Number(row?.revenue);
       } catch (error) {
         flatError = error instanceof Error ? error.message : String(error);

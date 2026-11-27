@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { env } from "cloudflare:workers";
-import { database } from "../src/db";
 import { hasDatabase, owner } from "./owner";
 
 // The normalized sales schema after migrations 0002 to 0005 (run
@@ -75,8 +73,11 @@ describe.skipIf(!hasDatabase)("the normalized sales schema", () => {
 
   it("refuses an order that points at another company's customer", async () => {
     // The foreign key includes org_id, so (other company, demo customer id)
-    // matches nothing. Tried as the Worker's role, which may add orders.
-    await expect(database(env)`
+    // matches nothing. This is a rule of the schema itself, so it's tried as
+    // the owner, which row-level security doesn't hide rows from. (As the
+    // Worker's role, RLS hides the other company's customer before the
+    // foreign key is even reached: see tenant-matrix.test.ts.)
+    await expect(owner()`
       INSERT INTO public.orders (org_id, order_id, customer_id, order_date)
       SELECT 'org_someone_else', 'SO-9999', customer_id, DATE '2026-01-01'
       FROM public.customers WHERE org_id = 'org_demo' LIMIT 1`).rejects.toThrow(/foreign key/);
