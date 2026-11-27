@@ -36,11 +36,12 @@ async function listTools(): Promise<ListedTool[]> {
 }
 
 describe("the tools the model sees", () => {
-  it("are the five sales tools and the admin tool, and nothing else", async () => {
+  it("are the six sales tools and the admin tool, and nothing else", async () => {
     const names = (await listTools()).map((tool) => tool.name).sort();
     expect(names).toEqual([
       "answer_business_question",
       "compare_designs",
+      "create_order",
       "describe_schema",
       "get_sales_summary",
       "list_company_members",
@@ -48,13 +49,22 @@ describe("the tools the model sees", () => {
     ]);
   });
 
-  it("are all read-only, with a title and an output schema", async () => {
+  it("are all read-only except create_order, each with a title and an output schema", async () => {
     for (const tool of await listTools()) {
-      expect(tool.annotations?.readOnlyHint, `${tool.name} must be read-only`).toBe(true);
-      expect(tool.annotations?.destructiveHint, `${tool.name} must not be destructive`).toBe(false);
       expect(tool.annotations?.title, `${tool.name} needs an annotations.title`).toBeTruthy();
       expect(tool.outputSchema, `${tool.name} needs an outputSchema`).toBeDefined();
+      expect(tool.annotations?.destructiveHint, `${tool.name} must not be destructive`).toBe(false);
+      if (tool.name !== "create_order") {
+        expect(tool.annotations?.readOnlyHint, `${tool.name} must be read-only`).toBe(true);
+      }
     }
+  });
+
+  it("mark create_order as a write that isn't safe to repeat", async () => {
+    const tool = (await listTools()).find((t) => t.name === "create_order")!;
+    // Hosts use these to decide what to confirm with the user: it writes
+    // (not read-only), only adds (not destructive), and twice means two orders.
+    expect(tool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
   });
 
   it("never take open-ended text: every string input is an enum, or has a format, pattern or length limit", async () => {
@@ -98,6 +108,19 @@ describe("bad input", () => {
     ["list_orders", { limit: 51 }, "Use nextCursor"],
     ["list_orders", { cursor: "garbage" }, "isn't one list_orders made"],
     ["get_sales_summary", { group_by: "weekday" }, "group_by must be one of"],
+    ["create_order", { customer_email: "sara.malik@example.com", lines: [] }, "at least one line"],
+    ["create_order", { customer_email: "sara", lines: [{ product: "Stapler", quantity: 1 }] }, "email address"],
+    ["create_order", { customer_email: "a@b.io", lines: [{ product: "Stapler", quantity: 0 }] }, "at least 1"],
+    [
+      "create_order",
+      { customer_email: "a@b.io", lines: [{ product: "Stapler", quantity: 1 }, { product: "stapler", quantity: 2 }] },
+      "only once",
+    ],
+    [
+      "create_order",
+      { customer_email: "a@b.io", lines: Array.from({ length: 21 }, (_, i) => ({ product: `P${i}`, quantity: 1 })) },
+      "at most 20 lines",
+    ],
   ])("%s %j is refused with a hint", async (tool, args, hint) => {
     const reply = await call(tool, args);
     expect(reply.result?.isError).toBe(true);

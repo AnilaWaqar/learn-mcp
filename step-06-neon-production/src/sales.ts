@@ -453,6 +453,113 @@ export async function listOrders(
 }
 
 // ---------------------------------------------------------------------------
+// create_order: the first tool that writes
+
+export interface NewOrderLine {
+  product: string; // the product's name, any case
+  quantity: number;
+}
+
+export interface CreatedOrder {
+  order_id: string;
+  order_date: string;
+  customer: string;
+  email: string;
+  lines: { product: string; quantity: number; unit_price: number; line_total: number }[];
+  total: number;
+}
+
+// A problem with the request itself (an unknown customer or product), as
+// opposed to the database failing. The tool turns it into an error the model
+// can fix; nothing has been written when it's thrown.
+export class OrderRejected extends Error {}
+
+// Creates one order with its lines, all in ONE transaction: if anything fails
+// halfway (a product that doesn't exist, a constraint, the database going
+// away), Postgres rolls the whole thing back and no half-order is left.
+//
+// Each line's unit_price is copied from the product's list_price at this
+// moment: the "copy on purpose" from step 5, so a later price change never
+// rewrites this sale.
+export async function createOrder(
+  sql: Sql,
+  orgId: string,
+  customerEmail: string,
+  lines: NewOrderLine[],
+): Promise<CreatedOrder> {
+  return sql.begin(async (tx) => {
+    // 1. The customer, in this company only.
+    const [customer] = await tx<{ customer_id: number; name: string; email: string }[]>`
+      SELECT customer_id, name, email
+      FROM public.customers
+      WHERE org_id = ${orgId} AND lower(email) = lower(${customerEmail})`;
+    if (!customer) {
+      throw new OrderRejected(
+        `No customer with the email ${customerEmail}. Check the spelling, or use get_sales_summary ` +
+          "grouped by customer to see your customers' emails. New customers can't be added from here yet.",
+      );
+    }
+
+    // 2. Every product, in this company only, with today's price.
+    const wanted = lines.map((line) => line.product.toLowerCase());
+    const products = await tx<{ product_id: number; name: string; list_price: string }[]>`
+      SELECT product_id, name, list_price::text AS list_price
+      FROM public.products
+      WHERE org_id = ${orgId} AND lower(name) = ANY(${wanted}::text[])`;
+    const byName = new Map(products.map((p) => [p.name.toLowerCase(), p]));
+    const missing = lines.filter((line) => !byName.has(line.product.toLowerCase())).map((line) => line.product);
+    if (missing.length > 0) {
+      throw new OrderRejected(
+        `No product named ${missing.map((name) => `"${name}"`).join(", ")}. Use the exact product name; ` +
+          "get_sales_summary grouped by product lists them.",
+      );
+    }
+
+    // 3. The next order number for this company. The lock (released at
+    // COMMIT) makes two orders created at the same moment take turns, so they
+    // can't both read the same "highest number" and collide. It's one lock per
+    // company: other companies' orders never wait for it.
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${`orders:${orgId}`}))`;
+    const [next] = await tx<{ order_id: string; order_date: string }[]>`
+      SELECT 'SO-' || (coalesce(max(substring(order_id FROM 4)::int), 1000) + 1) AS order_id,
+             current_date::text AS order_date
+      FROM public.orders
+      WHERE org_id = ${orgId}`;
+    if (!next) throw new Error("Could not pick an order number");
+
+    // 4. The order, then its lines. If a line fails, the order goes too.
+    await tx`
+      INSERT INTO public.orders (org_id, order_id, customer_id, order_date)
+      VALUES (${orgId}, ${next.order_id}, ${customer.customer_id}, ${next.order_date}::date)`;
+
+    const created: CreatedOrder["lines"] = [];
+    for (const line of lines) {
+      const product = byName.get(line.product.toLowerCase())!;
+      // The price is read from products inside the INSERT, in this same
+      // transaction, so it's the list price at the moment of the sale.
+      const [row] = await tx<{ unit_price: number; line_total: number }[]>`
+        INSERT INTO public.order_items (org_id, order_id, product_id, quantity, unit_price)
+        SELECT ${orgId}, ${next.order_id}, p.product_id, ${line.quantity}, p.list_price
+        FROM public.products AS p
+        WHERE p.org_id = ${orgId} AND p.product_id = ${product.product_id}
+        RETURNING unit_price::float8 AS unit_price, round(quantity * unit_price, 2)::float8 AS line_total`;
+      if (!row) throw new Error("A product disappeared while the order was being created");
+      created.push({ product: product.name, quantity: line.quantity, ...row });
+    }
+
+    const total = Math.round(created.reduce((sum, line) => sum + line.line_total * 100, 0)) / 100;
+    return {
+      order_id: next.order_id,
+      order_date: next.order_date,
+      customer: customer.name,
+      email: customer.email,
+      lines: created,
+      total,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
 // compare_designs
 
 export const COMPARISONS = [

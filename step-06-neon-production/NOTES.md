@@ -2,7 +2,7 @@
 
 The step 05 sales server, made ready for real clients: Hyperdrive in front of Neon, a least-privilege database role, paged and transactional tools, and row-level security.
 
-*(This file grows as the step is built. Done so far: README prompts 1 to 4.)*
+*(This file grows as the step is built. Done so far: README prompts 1 to 5.)*
 
 ## Branches
 
@@ -136,6 +136,34 @@ In step 05 a test checked that **every** text input was a fixed list. A customer
 - Bad input is refused with a hint: an impossible date, `from` after `to`, a non-email, `limit` 51, a made-up cursor, an unknown `group_by`.
 - **Tenant isolation:** Bob gets no orders and no sales from either tool.
 
+## `create_order`: the first tool that writes
+
+**Input:** an existing customer's email and 1 to 20 lines, each a product name and a quantity (1 to 1,000). A product may appear only once (the model is told to add up its quantities). The date is today, set by the server, not chosen by the model.
+
+**Inside ONE transaction** (`sql.begin`), in this order:
+
+1. Find the customer **in this company**. None: "No customer with the email …", and nothing is written.
+2. Find every product **in this company**, with today's price. Any unknown names are listed in the error, and nothing is written.
+3. Take a lock for this company (`pg_advisory_xact_lock`, released at `COMMIT`), then pick the next number, `SO-` + (highest + 1). Without the lock, two orders created at the same moment could both read "highest is 1167" and both try `SO-1168`. The lock is per company, so other companies never wait.
+4. Insert the order, then each line. Each line's `unit_price` is read from `products.list_price` inside the `INSERT`: **the copy on purpose** from step 05, so a later price change never rewrites this sale.
+
+If anything fails at any point, Postgres rolls back the whole transaction: there is never an order without its lines.
+
+**Annotations:** not read-only (it writes), not destructive (it only adds, never changes or removes), **not idempotent** (calling it twice makes two orders). The description tells the model to call it once per order and to check `list_orders` instead of retrying when unsure.
+
+**Errors:** a problem with the request (unknown customer or product, bad input) gets a message that says how to fix it. A database failure gets "couldn't create the order right now, and nothing was saved"; the real error goes only to the logs.
+
+**Privileges:** `stockroom_app` already had exactly what this needs from prompt 3: `INSERT` on `orders` and `order_items` (and `SELECT`, which `RETURNING` uses). It still can't change prices, customers or past orders.
+
+### Tests
+
+- **It works:** an order for Sara (desk lamp × 2, USB-C cable × 3) gets `SO-1168`, each line carries today's list price (32 and 8.99), the total is 90.97, it shows up first in `list_orders`, and the company's revenue grows by exactly 90.97.
+- **Bad requests write nothing:** an unknown customer, or one unknown product among good ones, is refused and the order count doesn't change.
+- **All or nothing:** a test-only database trigger makes the *second* line fail after the order row is already inserted. The tool reports "nothing was saved", the trigger's message doesn't leak, and the order count is unchanged: the order was rolled back with its line. The trigger is dropped afterwards.
+- **Numbers don't collide:** five orders created at the same moment get five different numbers.
+- **Tenant isolation:** Bob can't create an order for Alice's customer; to him she doesn't exist.
+- Bad input is refused with a hint: no lines, 21 lines, quantity 0, a non-email, the same product twice.
+
 ## Run and test
 
 ```powershell
@@ -146,4 +174,4 @@ npm.cmd test
 npm.cmd run typecheck
 ```
 
-`npm.cmd test` runs 71 tests, all passing three times in a row. The database tests use `.dev.vars` and are skipped without it. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.
+`npm.cmd test` runs 82 tests, all passing three times in a row. The database tests use `.dev.vars` and are skipped without it. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.

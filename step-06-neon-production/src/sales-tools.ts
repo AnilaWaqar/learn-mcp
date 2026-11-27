@@ -9,8 +9,10 @@ import {
   COMPARISON_DESCRIPTIONS,
   QUESTIONS,
   SALES_TABLES,
+  OrderRejected,
   SUMMARY_GROUPS,
   compareDesigns,
+  createOrder,
   decodeCursor,
   describeSchema,
   listOrders,
@@ -344,5 +346,87 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
           structuredContent: { group_by, rows, totals },
         };
       }),
+  );
+
+  server.registerTool(
+    "create_order",
+    {
+      title: "Create an order",
+      description:
+        "Record a new sales order for an existing customer, dated today: one line per product, with a quantity. " +
+        "Each line is charged the product's current list price, and the order and all its lines are saved together " +
+        "or not at all. Returns the new order number and total. Each call creates a NEW order, so call it once per " +
+        "order the user asks for, and never retry after a success; if unsure whether it went through, check " +
+        "list_orders for the customer first. Use exact customer emails and product names (get_sales_summary lists " +
+        "them).",
+      inputSchema: z.object({
+        customer_email: z
+          .email({ error: "customer_email must be the customer's email address, e.g. sara.malik@example.com." })
+          .max(254, "customer_email can be at most 254 characters.")
+          .describe("The existing customer placing the order, by email."),
+        lines: z
+          .array(
+            z.object({
+              product: z
+                .string({ error: "Each line needs a product name, as text." })
+                .trim()
+                .min(1, "A product name can't be empty.")
+                .max(120, "A product name can be at most 120 characters.")
+                .describe("The product's exact name (case doesn't matter), e.g. 'Desk lamp'."),
+              quantity: z
+                .number({ error: "quantity must be a whole number from 1 to 1000." })
+                .int("quantity must be a whole number from 1 to 1000.")
+                .min(1, "quantity must be at least 1.")
+                .max(1000, "quantity can be at most 1000. For more, ask the user to confirm and split the order.")
+                .describe("How many, 1 to 1000."),
+            }),
+            { error: "lines must be a list of { product, quantity }." },
+          )
+          .min(1, "An order needs at least one line.")
+          .max(20, "An order can have at most 20 lines. Split it into more than one order.")
+          .refine(
+            (lines) => new Set(lines.map((line) => line.product.toLowerCase())).size === lines.length,
+            "Each product can appear only once: add up its quantities into one line.",
+          )
+          .describe("The products ordered, 1 to 20 lines, each product once."),
+      }),
+      outputSchema: z.object({
+        order_id: z.string(),
+        order_date: z.string(),
+        customer: z.string(),
+        email: z.string(),
+        lines: z.array(
+          z.object({ product: z.string(), quantity: z.number(), unit_price: z.number(), line_total: z.number() }),
+        ),
+        total: z.number(),
+      }),
+      annotations: {
+        title: "Create an order",
+        readOnlyHint: false,
+        // It only adds an order; nothing existing is changed or removed.
+        destructiveHint: false,
+        // Not idempotent: calling it twice creates two orders.
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async ({ customer_email, lines }) => {
+      try {
+        const order = await createOrder(sql(), caller.orgId, customer_email, lines);
+        const text =
+          `Created order ${order.order_id} for ${order.customer} on ${order.order_date}, total ${order.total}:\n` +
+          order.lines.map((l) => `- ${l.quantity} × ${l.product} at ${l.unit_price} = ${l.line_total}`).join("\n");
+        return { content: [{ type: "text" as const, text }], structuredContent: { ...order } };
+      } catch (error) {
+        // A problem with the request: say exactly how to fix it. Nothing was written.
+        if (error instanceof OrderRejected) return toolError(error.message);
+        // Anything else is the database: a safe message, the details only in the logs.
+        console.error("create_order: database error", error);
+        return toolError(
+          "The database couldn't create the order right now, and nothing was saved. " +
+            "Use list_orders to check, then try again in a moment.",
+        );
+      }
+    },
   );
 }

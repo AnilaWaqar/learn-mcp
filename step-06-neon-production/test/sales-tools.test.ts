@@ -287,3 +287,138 @@ describe.skipIf(!hasDatabase)("get_sales_summary", () => {
     expect(top3.rows[0]!.product).toBe("Ergonomic chair");
   });
 });
+
+// These run last: they add orders to Alice's company, which the tests above
+// count. Her company is deleted afterwards, new orders included.
+describe.skipIf(!hasDatabase)("create_order", () => {
+  type Created = {
+    order_id: string;
+    order_date: string;
+    customer: string;
+    lines: { product: string; quantity: number; unit_price: number; line_total: number }[];
+    total: number;
+  };
+
+  async function aliceOrderCount(): Promise<number> {
+    const [row] = await owner()`SELECT count(*)::int AS n FROM public.orders WHERE org_id = ${alice.orgId}`;
+    return Number(row?.n);
+  }
+
+  function errorText(reply: JsonRpcResponse): string {
+    expect(reply.result?.isError).toBe(true);
+    return (reply.result?.content as { text: string }[])[0]!.text;
+  }
+
+  it("creates the order and its lines, copying today's list price into each line", async () => {
+    const order = structured<Created>(
+      await call(alice, "create_order", {
+        customer_email: "Sara.Malik@example.com",
+        lines: [
+          { product: "desk lamp", quantity: 2 },
+          { product: "USB-C cable 1m", quantity: 3 },
+        ],
+      }),
+    );
+    // Her company's highest number was SO-1167.
+    expect(order.order_id).toBe("SO-1168");
+    expect(order.customer).toBe("Sara Malik");
+    expect(order.lines).toEqual([
+      { product: "Desk lamp", quantity: 2, unit_price: 32, line_total: 64 },
+      { product: "USB-C cable 1m", quantity: 3, unit_price: 8.99, line_total: 26.97 },
+    ]);
+    expect(order.total).toBe(90.97);
+
+    // It's now Sara's newest order, and it counts in the revenue.
+    const page = structured<Page>(
+      await call(alice, "list_orders", { customer_email: "sara.malik@example.com", limit: 1 }),
+    );
+    expect(page.orders[0]).toMatchObject({ order_id: "SO-1168", lines: 2, total: 90.97 });
+    const summary = structured<{ totals: Record<string, number> }>(
+      await call(alice, "get_sales_summary", { group_by: "month" }),
+    );
+    expect(summary.totals.revenue).toBeCloseTo(24889.74 + 90.97, 2);
+  });
+
+  it("refuses an unknown customer or product, and writes nothing", async () => {
+    const before = await aliceOrderCount();
+    expect(
+      errorText(
+        await call(alice, "create_order", {
+          customer_email: "nobody@example.com",
+          lines: [{ product: "Stapler", quantity: 1 }],
+        }),
+      ),
+    ).toContain("No customer with the email nobody@example.com");
+    expect(
+      errorText(
+        await call(alice, "create_order", {
+          customer_email: "sara.malik@example.com",
+          lines: [
+            { product: "Stapler", quantity: 1 },
+            { product: "Flux capacitor", quantity: 1 },
+          ],
+        }),
+      ),
+    ).toContain('No product named "Flux capacitor"');
+    expect(await aliceOrderCount()).toBe(before);
+  });
+
+  it("saves all or nothing: if a line fails after the order is written, the order is rolled back too", async () => {
+    // A trigger (on the dev branch, for this test only) that makes any line
+    // with quantity 999 for Alice's company fail. The order row is already
+    // inserted by then, so if the transaction didn't roll back, it would stay.
+    const sql = owner();
+    await sql.unsafe(`
+      CREATE OR REPLACE FUNCTION public.test_fail_line() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.quantity = 999 THEN RAISE EXCEPTION 'planted failure for the atomicity test'; END IF;
+        RETURN NEW;
+      END $$`);
+    await sql.unsafe(`
+      CREATE TRIGGER test_fail_line BEFORE INSERT ON public.order_items
+      FOR EACH ROW WHEN (NEW.org_id = '${alice.orgId}') EXECUTE FUNCTION public.test_fail_line()`);
+    try {
+      const before = await aliceOrderCount();
+      const text = errorText(
+        await call(alice, "create_order", {
+          customer_email: "sara.malik@example.com",
+          lines: [
+            { product: "Stapler", quantity: 1 },
+            { product: "Notebook A5", quantity: 999 },
+          ],
+        }),
+      );
+      expect(text).toContain("nothing was saved");
+      expect(text).not.toContain("planted failure"); // the real error stays in the logs
+      expect(await aliceOrderCount()).toBe(before);
+    } finally {
+      await sql.unsafe("DROP TRIGGER IF EXISTS test_fail_line ON public.order_items");
+      await sql.unsafe("DROP FUNCTION IF EXISTS public.test_fail_line()");
+    }
+  });
+
+  it("gives orders created at the same moment different numbers", async () => {
+    const replies = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        call(alice, "create_order", {
+          customer_email: "chen.wei@example.com",
+          lines: [{ product: "Stapler", quantity: 1 }],
+        }),
+      ),
+    );
+    const ids = replies.map((reply) => structured<Created>(reply).order_id);
+    expect(new Set(ids).size).toBe(5);
+  });
+
+  it("can't create an order for another company's customer", async () => {
+    // Sara is Alice's company's customer. To Bob, she doesn't exist.
+    expect(
+      errorText(
+        await call(bob, "create_order", {
+          customer_email: "sara.malik@example.com",
+          lines: [{ product: "Stapler", quantity: 1 }],
+        }),
+      ),
+    ).toContain("No customer with the email");
+  });
+});
