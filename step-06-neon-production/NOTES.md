@@ -1,0 +1,109 @@
+# Step 06 notes: production data tools on Neon
+
+The step 05 sales server, made ready for real clients: Hyperdrive in front of Neon, a least-privilege database role, paged and transactional tools, and row-level security.
+
+*(This file grows as the step is built. Done so far: README prompts 1 to 3.)*
+
+## Branches
+
+| Neon branch | Made from | Used by |
+| --- | --- | --- |
+| `step-05` | `production` | The step 05 server (left alone while it's graded) |
+| `step-06` | `step-05` | **Production** for step 06: the deployed Worker, through Hyperdrive |
+| `step-06-dev` | `step-06` | **Development**: `wrangler dev`, the tests and my experiments |
+
+Both step 06 branches are set to never auto-delete (Neon's default deletes a new branch after a day). A child branch copies its parent's roles and passwords, so `step-06-dev`'s owner string is `step-06`'s with a different host.
+
+Secrets live in two gitignored files: `.dev.vars` (`step-06-dev`) and `.dev.vars.step-06` (`step-06`). Each has the **owner's** direct connection string and the **`stockroom_app` password** for that branch; `.dev.vars` also has the local Hyperdrive string.
+
+## Why Hyperdrive (what pooling changes)
+
+A Worker can't keep a database connection open between requests. Without a pool, every tool call would open a new connection to Neon: TCP, then TLS, then a Postgres login, several round trips before the first query runs. Many busy Workers doing that also eat into the database's connection limit.
+
+Hyperdrive is a pool that Cloudflare runs close to the Worker. It keeps warm connections to Neon, and each request borrows one in a few milliseconds. So:
+
+- The Worker creates a cheap client per request (`src/db.ts`) and never manages connections itself.
+- Hyperdrive connects to Neon's **direct** host (not the `-pooler` one): it does the pooling itself, so a second pool in Neon would only add a hop.
+- The Neon connection string, password included, lives **inside Hyperdrive**. The Worker has no `DATABASE_URL` secret any more, only the `HYPERDRIVE` binding.
+
+**The driver changed** from Neon's serverless driver to **postgres.js**, one of the two Hyperdrive supports (with `pg`). I chose it over `pg` because it writes SQL as a tagged template, `` sql`... ${value}` ``, like the Neon driver did, so every query in `sales.ts` stayed the same. Each `${value}` is still sent as a parameter. One surprise: postgres.js 4 removed `sql.array()`; arrays are now passed as they are.
+
+### Query caching is OFF
+
+By default Hyperdrive caches read queries for 60 seconds, matched by their SQL text and parameters. Once row-level security arrives, the **same** query (`SELECT … FROM orders`) returns different rows depending on which company is set for the transaction, and the cache can't see that setting. With caching on, company B could be handed company A's cached orders. So the config is created with `--caching-disabled`, and `wrangler hyperdrive get` confirms `"caching": { "disabled": true }`.
+
+## Two roles: least privilege
+
+Neon gives every project an owner role, `neondb_owner`. I checked it on `step-06`:
+
+```text
+neondb_owner: rolsuper false, rolbypassrls TRUE, member of neon_superuser
+```
+
+**It bypasses row-level security.** If the Worker kept connecting as the owner, the policies coming in prompt 6 would never apply to it. So there are now two roles:
+
+| Role | Used for | Can |
+| --- | --- | --- |
+| `neondb_owner` | Migrations, the seed script, test setup | Everything (and skips RLS) |
+| `stockroom_app` | **The Worker, through Hyperdrive** | Read the five business tables and the demo spreadsheet; add orders and order lines. Nothing else |
+
+`stockroom_app` is created by migration `0007_app_role.sql`, **with SQL on purpose**: roles made in Neon's console join `neon_superuser` and get `BYPASSRLS`; roles made with SQL don't. The migration creates it without a password (`NOLOGIN`), so no secret is ever in a migration or in git. `npm run db:app-role` then gives it `LOGIN` and the password from `.dev.vars`, and logs in as it to prove the password works and that it isn't a superuser and can't bypass RLS.
+
+What `stockroom_app` can and can't do, checked on `step-06-dev`:
+
+| It tries to… | Result |
+| --- | --- |
+| Read orders, read the spreadsheet | allowed |
+| Change a price, delete an order, add a customer | permission denied |
+| Create or drop a table | refused |
+| Read `schema_migrations` or the other staging tables | permission denied |
+
+It can still read **every company's** orders. Row-level security (prompt 6) fixes that; until then the tools' `WHERE org_id = …` does the filtering.
+
+## Setup commands
+
+From `step-06-neon-production/`. For development (`step-06-dev`):
+
+```powershell
+npm.cmd run db:migrate
+```
+
+```powershell
+npm.cmd run db:app-role
+```
+
+For production (`step-06`):
+
+```powershell
+node --env-file=.dev.vars.step-06 scripts/migrate.ts
+```
+
+```powershell
+node --env-file=.dev.vars.step-06 scripts/app-role.ts
+```
+
+Then Hyperdrive, once, connecting as `stockroom_app` to `step-06`'s **direct** host, with caching off:
+
+```powershell
+npx wrangler hyperdrive create learn-mcp-step-06 --caching-disabled --connection-string="postgresql://stockroom_app:<password>@<step-06 direct host>/neondb?sslmode=require"
+```
+
+Paste the `id` it prints into `wrangler.jsonc` (the id isn't a secret).
+
+## Local development and tests
+
+- **The Worker** reaches Neon only through `env.HYPERDRIVE.connectionString`. Locally there's no real Hyperdrive: `wrangler dev` uses `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`, and the tests pass the same string to the test runtime (`hyperdrives` in `vitest.config.ts`). It points at `step-06-dev` **as `stockroom_app`**, so locally the Worker has exactly the rights it has in production.
+- **Test setup** that the Worker's role isn't allowed to do (seeding a test company, reading the staging tables) uses a separate owner connection (`test/owner.ts`), which only the tests get.
+- `test/db.test.ts` checks the Worker logs in as `stockroom_app`, isn't a superuser, can't bypass RLS, and can't change the schema, update, delete, add customers or read `schema_migrations`.
+
+## Run and test
+
+```powershell
+npm.cmd test
+```
+
+```powershell
+npm.cmd run typecheck
+```
+
+`npm.cmd test` runs 58 tests, all passing three times in a row. The database tests use `.dev.vars` and are skipped without it. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.

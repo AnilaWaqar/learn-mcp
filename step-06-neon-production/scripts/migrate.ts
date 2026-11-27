@@ -1,7 +1,8 @@
 // Applies the numbered SQL files in db/migrations/ to the Neon database in
 // DATABASE_URL, in order, each one exactly once. Run it with
-//   npm run db:migrate
-// which reads DATABASE_URL from .dev.vars (your dev branch).
+//   npm run db:migrate                                         (step-06-dev)
+//   node --env-file=.dev.vars.step-06 scripts/migrate.ts       (step-06)
+// It connects as the owner role, the only role allowed to change tables.
 //
 // How it stays safe:
 // - Files are named 0001_name.sql, 0002_name.sql, ... and run in that order.
@@ -11,16 +12,15 @@
 //   of its contents. It never runs again, and if someone edits it after it ran,
 //   the runner stops instead of silently ignoring the change: write a new
 //   migration instead.
-// - Two runs at once can't both apply the same file. Neon's pooled connection
-//   string hands each transaction to whichever server connection is free, so a
-//   lock held for a whole session isn't reliable. Instead each transaction takes
+// - Two runs at once can't both apply the same file. Each transaction takes
 //   pg_advisory_xact_lock (released at COMMIT) and then re-checks whether its
-//   file was already applied.
+//   file was already applied. A transaction-level lock also works through a
+//   pooled connection, where a session-level lock wouldn't.
 //
 // This file runs in Node (24+ runs TypeScript directly), never in the Worker.
-import { Pool, type PoolClient } from "@neondatabase/serverless";
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
+import postgres from "postgres";
 
 const MIGRATIONS_DIR = new URL("../db/migrations/", import.meta.url);
 const FILE_NAME = /^\d{4}_[a-z0-9_]+\.sql$/;
@@ -42,80 +42,70 @@ async function migrationFiles(): Promise<string[]> {
   return names;
 }
 
-async function appliedChecksum(client: PoolClient, name: string): Promise<string | undefined> {
-  const { rows } = await client.query<{ checksum: string }>(
-    "SELECT checksum FROM public.schema_migrations WHERE name = $1",
-    [name],
-  );
-  return rows[0]?.checksum;
-}
+async function applyOne(sql: postgres.Sql, name: string): Promise<"applied" | "skipped"> {
+  const text = await readFile(new URL(name, MIGRATIONS_DIR), "utf8");
+  const sum = checksum(text);
 
-async function applyOne(client: PoolClient, name: string): Promise<"applied" | "skipped"> {
-  const sql = await readFile(new URL(name, MIGRATIONS_DIR), "utf8");
-  const sum = checksum(sql);
-
-  await client.query("BEGIN");
-  try {
-    await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK_ID]);
+  // sql.begin runs the callback in one transaction: COMMIT if it returns,
+  // ROLLBACK if it throws.
+  return sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(${LOCK_ID})`;
     // Checked again under the lock: another run may have applied it meanwhile.
-    const existing = await appliedChecksum(client, name);
-    if (existing !== undefined) {
-      await client.query("ROLLBACK");
-      if (existing !== sum) {
+    const [existing] = await tx<{ checksum: string }[]>`
+      SELECT checksum FROM public.schema_migrations WHERE name = ${name}`;
+    if (existing) {
+      if (existing.checksum !== sum) {
         throw new Error(
           `${name} was changed after it was applied. Never edit an applied migration: ` +
             "undo your edit and write a new numbered migration with the change.",
         );
       }
-      return "skipped";
+      return "skipped" as const;
     }
-    await client.query(sql);
-    await client.query("INSERT INTO public.schema_migrations (name, checksum) VALUES ($1, $2)", [name, sum]);
-    await client.query("COMMIT");
-    return "applied";
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
-  }
+    // unsafe() runs the whole file as plain SQL, several statements at once.
+    // It's our own reviewed migration file, never input from a user or model.
+    await tx.unsafe(text);
+    await tx`INSERT INTO public.schema_migrations (name, checksum) VALUES (${name}, ${sum})`;
+    return "applied" as const;
+  });
 }
 
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) {
-    throw new Error("DATABASE_URL is not set. Put your Neon branch's connection string in .dev.vars.");
+    throw new Error("DATABASE_URL is not set. Put the owner's Neon connection string in .dev.vars.");
   }
 
-  const pool = new Pool({ connectionString: url });
-  const client = await pool.connect();
+  // One connection, quietly: Postgres prints a NOTICE for "already exists".
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
-    const { rows } = await client.query<{ db: string; who: string }>("SELECT current_database() AS db, current_user AS who");
-    console.log(`Connected to database "${rows[0]?.db}" as "${rows[0]?.who}" on ${new URL(url).hostname}`);
+    const [who] = await sql`SELECT current_database() AS db, current_user AS who`;
+    console.log(`Connected to database "${who?.db}" as "${who?.who}" on ${new URL(url).hostname}`);
 
     // The table that remembers what ran. IF NOT EXISTS makes this safe to repeat.
-    await client.query(`
+    await sql`
       CREATE TABLE IF NOT EXISTS public.schema_migrations (
         name       text        PRIMARY KEY,
         checksum   text        NOT NULL,
         applied_at timestamptz NOT NULL DEFAULT now()
-      )`);
+      )`;
 
     const files = await migrationFiles();
     const known = new Set(files);
-    const { rows: done } = await client.query<{ name: string }>("SELECT name FROM public.schema_migrations ORDER BY name");
+    const done = await sql<{ name: string }[]>`SELECT name FROM public.schema_migrations ORDER BY name`;
     for (const { name } of done) {
       if (!known.has(name)) console.warn(`! ${name} is recorded as applied but its file is missing from db/migrations/`);
     }
 
     let applied = 0;
     for (const name of files) {
-      const result = await applyOne(client, name);
+      const result = await applyOne(sql, name);
       console.log(`${result === "applied" ? "+ applied" : "  already applied"}  ${name}`);
       if (result === "applied") applied++;
     }
     console.log(files.length === 0 ? "No migration files yet." : `Done: ${applied} applied, ${files.length - applied} already applied.`);
   } finally {
-    client.release();
-    await pool.end();
+    await sql.end();
   }
 }
 

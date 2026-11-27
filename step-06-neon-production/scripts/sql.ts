@@ -10,14 +10,16 @@
 // on purpose.
 //
 // This file runs in Node (24+ runs TypeScript directly), never in the Worker.
-import { Pool, types } from "@neondatabase/serverless";
 import { readFile } from "node:fs/promises";
+import postgres from "postgres";
 
 // Print a DATE exactly as Postgres stores it ("2025-12-23"). By default the
 // driver turns it into a JavaScript time at local midnight, which prints in
 // UTC and can look like the day before.
 const DATE_TYPE_ID = 1082;
-types.setTypeParser(DATE_TYPE_ID, (value) => value);
+const keepDatesAsText = {
+  date: { to: DATE_TYPE_ID, from: [DATE_TYPE_ID], serialize: (value: string) => value, parse: (value: string) => value },
+};
 
 interface Statement {
   heading: string[];
@@ -56,25 +58,28 @@ async function main(): Promise<void> {
   if (!url) throw new Error("DATABASE_URL is not set. Put your Neon branch's connection string in .dev.vars.");
 
   const statements = splitStatements(await readFile(file, "utf8"));
-  const pool = new Pool({ connectionString: url });
-  const client = await pool.connect();
+  const db = postgres(url, { max: 1, types: keepDatesAsText, onnotice: () => {} });
+  // reserve() keeps one connection for the whole file, so a BEGIN in one
+  // statement and the ROLLBACK a few statements later happen on the same one.
+  const conn = await db.reserve();
   try {
     for (const { heading, sql } of statements) {
       if (heading.length > 0) console.log(`\n${heading.map((line) => `  ${line}`).join("\n")}`);
       console.log(`> ${sql.trim().replace(/\s+/g, " ").slice(0, 160)}`);
       try {
-        const result = await client.query(sql);
-        if (result.rows.length > 0) console.table(result.rows);
-        else console.log(`  (${result.command} ${result.rowCount ?? 0})`);
+        // Our own reviewed .sql files only: unsafe() runs the text as written.
+        const result = await conn.unsafe(sql);
+        if (result.length > 0) console.table([...result]);
+        else console.log(`  (${result.command} ${result.count ?? 0})`);
       } catch (error) {
         console.log(`  ERROR: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
   } finally {
     // Never leave a demo transaction open on the shared connection.
-    await client.query("ROLLBACK").catch(() => {});
-    client.release();
-    await pool.end();
+    await conn.unsafe("ROLLBACK").catch(() => {});
+    conn.release();
+    await db.end();
   }
 }
 

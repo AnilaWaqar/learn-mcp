@@ -1,14 +1,22 @@
-# Local secrets for `wrangler dev`, the tests and `npm run db:migrate` go in
-# .dev.vars (never committed). Copy this file to .dev.vars and replace the
-# placeholders.
+# Local secrets for step 06 go in .dev.vars (never committed). Copy this file
+# to .dev.vars and replace the placeholders. Everything here is for the Neon
+# step-06-dev branch; production values go in .dev.vars.step-06 (also never
+# committed), with the same DATABASE_URL and APP_ROLE_PASSWORD names.
 
-# Your Neon connection string for this step: Neon console > learn-mcp >
-# Connect > Branch: step-06 (pooled). In production, set it with:
-#   npx wrangler secret put DATABASE_URL
-DATABASE_URL=postgresql://user:password@your-endpoint-pooler.region.aws.neon.tech/neondb?sslmode=require
+# The owner role (neondb_owner): runs migrations, the seed script and test
+# setup. Use the DIRECT host (no -pooler): Neon console > learn-mcp > Connect
+# > Branch: step-06-dev, with connection pooling switched off.
+DATABASE_URL=postgresql://neondb_owner:password@ep-your-endpoint.region.aws.neon.tech/neondb?sslmode=require
+
+# The password `npm run db:app-role` gives the stockroom_app role. Make one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+APP_ROLE_PASSWORD=replace-me-with-at-least-32-random-characters
+
+# What the Worker's HYPERDRIVE binding connects to under wrangler dev and the
+# tests: stockroom_app (with the password above) on the same direct host.
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://stockroom_app:same-as-APP_ROLE_PASSWORD@ep-your-endpoint.region.aws.neon.tech/neondb?sslmode=require
 
 # Better Auth signs cookies and the OAuth query with this, and encrypts the
-# token-signing key stored in D1. Make one with:
-#   node -e "console.log(crypto.randomBytes(32).toString('base64url'))"
+# token-signing key stored in D1. Make one the same way as above.
 # In production, set it with: npx wrangler secret put BETTER_AUTH_SECRET
 BETTER_AUTH_SECRET=replace-me-with-at-least-32-random-characters

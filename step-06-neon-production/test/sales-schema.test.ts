@@ -1,13 +1,15 @@
-import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { env } from "cloudflare:workers";
 import { database } from "../src/db";
+import { hasDatabase, owner } from "./owner";
 
 // The normalized sales schema after migrations 0002 to 0005 (run
-// `npm run db:migrate` first). Read-only, apart from two inserts the database
-// must refuse, so these tests never change the data.
-describe.skipIf(!env.DATABASE_URL)("the normalized sales schema", () => {
+// `npm run db:migrate` first). Read-only, apart from two writes the database
+// must refuse, so these tests never change the data. They read the staging
+// tables, which only the owner may, so most run as the owner.
+describe.skipIf(!hasDatabase)("the normalized sales schema", () => {
   it("passes through 1NF, 2NF and 3NF with the expected row counts", async () => {
-    const [row] = await database(env)`
+    const [row] = await owner()`
       SELECT (SELECT count(*) FROM staging.order_lines_1nf)::int AS lines_1nf,
              (SELECT count(*) FROM staging.orders_2nf)::int      AS orders_2nf,
              (SELECT count(*) FROM staging.products_2nf)::int    AS products_2nf,
@@ -18,7 +20,7 @@ describe.skipIf(!env.DATABASE_URL)("the normalized sales schema", () => {
   });
 
   it("loads every sale into the demo company, and the revenue still adds up", async () => {
-    const [row] = await database(env)`
+    const [row] = await owner()`
       SELECT (SELECT count(*) FROM public.categories  WHERE org_id = 'org_demo')::int AS categories,
              (SELECT count(*) FROM public.products    WHERE org_id = 'org_demo')::int AS products,
              (SELECT count(*) FROM public.customers   WHERE org_id = 'org_demo')::int AS customers,
@@ -38,7 +40,7 @@ describe.skipIf(!env.DATABASE_URL)("the normalized sales schema", () => {
   });
 
   it("settles each contradiction once: Sara in Dubai, Omar's spelling, the lamp's category", async () => {
-    const sql = database(env);
+    const sql = owner();
     const customers = await sql`
       SELECT email, name, city FROM public.customers
       WHERE org_id = 'org_demo' AND email IN ('sara.malik@example.com', 'omar.farooq@example.com')
@@ -55,7 +57,7 @@ describe.skipIf(!env.DATABASE_URL)("the normalized sales schema", () => {
   });
 
   it("keeps each sale's own price (the copy on purpose), separate from today's list price", async () => {
-    const sql = database(env);
+    const sql = owner();
     const prices = await sql`
       SELECT oi.unit_price::text AS price, count(*)::int AS sales
       FROM public.order_items AS oi
@@ -72,7 +74,8 @@ describe.skipIf(!env.DATABASE_URL)("the normalized sales schema", () => {
   });
 
   it("refuses an order that points at another company's customer", async () => {
-    // The foreign key includes org_id, so (other company, demo customer id) matches nothing.
+    // The foreign key includes org_id, so (other company, demo customer id)
+    // matches nothing. Tried as the Worker's role, which may add orders.
     await expect(database(env)`
       INSERT INTO public.orders (org_id, order_id, customer_id, order_date)
       SELECT 'org_someone_else', 'SO-9999', customer_id, DATE '2026-01-01'
@@ -80,7 +83,7 @@ describe.skipIf(!env.DATABASE_URL)("the normalized sales schema", () => {
   });
 
   it("refuses nonsense through CHECK constraints", async () => {
-    await expect(database(env)`
+    await expect(owner()`
       UPDATE public.order_items SET quantity = 0
       WHERE org_id = 'org_demo' AND order_id = 'SO-1001'`).rejects.toThrow(/check constraint/);
   });

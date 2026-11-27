@@ -1,24 +1,33 @@
 // How the Worker talks to Neon, the business database. (Sign-in data stays in
 // D1; see auth.ts.)
 //
-// We use Neon's serverless driver in HTTP mode: each query is one HTTPS
-// request, so there's no connection to open, keep or close, which suits a
-// Worker that may run each request on a different machine. Ordinary Postgres
-// drivers need a long-lived TCP connection instead; step 6 adds Hyperdrive,
-// Cloudflare's connection pool, for that.
-import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+// Through Hyperdrive. A Worker can't keep a database connection open between
+// requests, so without a pool every tool call would pay for a fresh TCP + TLS
+// + Postgres login to Neon, several round trips before the first query. And
+// many busy Workers each opening connections can exhaust the database's
+// connection limit. Hyperdrive sits close to the Worker and keeps a warm pool
+// of connections to Neon, so each request borrows one in a few milliseconds.
+//
+// The driver is postgres.js, one of the two Hyperdrive supports. It writes SQL
+// as a tagged template, sql`... ${value}`, where each ${value} is sent as a
+// parameter, never pasted into the SQL text.
+import postgres from "postgres";
 
-export type Sql = NeonQueryFunction<false, false>;
+export type Sql = postgres.Sql;
 
-// Called per request: env is per request, and neon() only stores the
-// connection string, so this is cheap.
+// Called per request: Workers don't allow one request to reuse another's
+// connection, and creating the client is cheap because Hyperdrive holds the
+// real connections. The connection string comes from the HYPERDRIVE binding:
+// in production it points at Hyperdrive (which logs in as stockroom_app); under
+// wrangler dev and the tests, at the local branch from .dev.vars.
 export function database(env: Env): Sql {
-  const url = env.DATABASE_URL;
-  if (!url) {
-    throw new Error(
-      "DATABASE_URL is not set. Run `npx wrangler secret put DATABASE_URL` " +
-        "(or add it to .dev.vars for wrangler dev).",
-    );
-  }
-  return neon(url);
+  return postgres(env.HYPERDRIVE.connectionString, {
+    // Workers limit how many outside connections one request may open.
+    max: 5,
+    // Skip the extra query that looks up custom types: we use none.
+    fetch_types: false,
+    // Keep prepared statements on: the Hyperdrive docs warn that turning
+    // them off can make queries hang through its pool.
+    prepare: true,
+  });
 }

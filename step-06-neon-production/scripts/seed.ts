@@ -3,15 +3,18 @@
 //   npm run db:seed -- <your company id>
 //
 // Your company id is the organization Better Auth made when you created your
-// account. After you sign in to the deployed step 05 server, find it with:
+// account. After you sign in to the deployed step 06 server, find it with:
 //   npx wrangler d1 execute AUTH_DB --remote --command "SELECT id, name FROM organization"
+//
+// It runs as the owner (DATABASE_URL): the Worker's own role, stockroom_app,
+// can't add categories, products or customers.
 //
 // It's safe to run twice: every insert skips rows that already exist (matched
 // by name, email or order number), so nothing is duplicated. It runs in one
 // transaction, so it copies everything or nothing.
 //
 // This file runs in Node (24+ runs TypeScript directly), never in the Worker.
-import { Pool } from "@neondatabase/serverless";
+import postgres from "postgres";
 import { DEMO_ORG, SEED_STEPS } from "../src/seed-sql.ts";
 
 // Better Auth ids are letters and digits; this also keeps typos and SQL out.
@@ -28,25 +31,20 @@ async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. Put your Neon branch's connection string in .dev.vars.");
 
-  const pool = new Pool({ connectionString: url });
-  const client = await pool.connect();
+  const sql = postgres(url, { max: 1 });
   try {
     console.log(`Copying demo data into company ${target} on ${new URL(url).hostname}`);
-    await client.query("BEGIN");
-
-    for (const [label, sql] of SEED_STEPS) {
-      const result = await client.query(sql, [target, DEMO_ORG]);
-      console.log(`  ${label}: ${result.rowCount ?? 0} added`);
-    }
-
-    await client.query("COMMIT");
+    // One transaction: everything is copied, or nothing is.
+    await sql.begin(async (tx) => {
+      for (const [label, statement] of SEED_STEPS) {
+        // Our own fixed SQL, with the two company ids passed as $1 and $2.
+        const result = await tx.unsafe(statement, [target, DEMO_ORG]);
+        console.log(`  ${label}: ${result.count} added`);
+      }
+    });
     console.log("Done.");
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
   } finally {
-    client.release();
-    await pool.end();
+    await sql.end();
   }
 }
 

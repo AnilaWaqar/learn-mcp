@@ -1,36 +1,35 @@
 import { env, exports } from "cloudflare:workers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { database } from "../src/db";
 import { DEMO_ORG, SEED_STEPS } from "../src/seed-sql";
 import { connectUser, type ConnectedUser } from "./auth";
 import { readReply, toolCall, type JsonRpcResponse } from "./mcp";
+import { hasDatabase, owner } from "./owner";
 
 // The three sales tools against the Neon dev branch, called the way Claude and
-// ChatGPT call them: signed in, through /mcp. Alice's company gets the demo
-// data (as `npm run db:seed` would); Bob's company gets nothing. Both
-// companies' rows are removed afterwards, so the dev branch keeps only the
-// demo company.
-const hasDatabase = Boolean(env.DATABASE_URL);
+// ChatGPT call them: signed in, through /mcp, so the Worker queries as
+// stockroom_app. Alice's company gets the demo data (as `npm run db:seed`
+// would, as the owner); Bob's company gets nothing. Both companies' rows are
+// removed afterwards, so the dev branch keeps only what it had.
 let alice: ConnectedUser;
 let bob: ConnectedUser;
 
 async function removeCompany(orgId: string): Promise<void> {
-  const sql = database(env);
-  await sql.transaction([
-    sql`DELETE FROM public.order_items WHERE org_id = ${orgId}`,
-    sql`DELETE FROM public.orders      WHERE org_id = ${orgId}`,
-    sql`DELETE FROM public.customers   WHERE org_id = ${orgId}`,
-    sql`DELETE FROM public.products    WHERE org_id = ${orgId}`,
-    sql`DELETE FROM public.categories  WHERE org_id = ${orgId}`,
-  ]);
+  await owner().begin(async (tx) => {
+    await tx`DELETE FROM public.order_items WHERE org_id = ${orgId}`;
+    await tx`DELETE FROM public.orders      WHERE org_id = ${orgId}`;
+    await tx`DELETE FROM public.customers   WHERE org_id = ${orgId}`;
+    await tx`DELETE FROM public.products    WHERE org_id = ${orgId}`;
+    await tx`DELETE FROM public.categories  WHERE org_id = ${orgId}`;
+  });
 }
 
 beforeAll(async () => {
   if (!hasDatabase) return;
   alice = await connectUser("Alice");
   bob = await connectUser("Bob");
-  const sql = database(env);
-  await sql.transaction(SEED_STEPS.map(([, statement]) => sql.query(statement, [alice.orgId, DEMO_ORG])));
+  await owner().begin(async (tx) => {
+    for (const [, statement] of SEED_STEPS) await tx.unsafe(statement, [alice.orgId, DEMO_ORG]);
+  });
 });
 
 afterAll(async () => {
