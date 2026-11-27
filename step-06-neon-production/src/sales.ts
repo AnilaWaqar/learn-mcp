@@ -124,54 +124,22 @@ interface QuestionDefinition {
 }
 
 export const BUSINESS_QUESTIONS: Record<Question, QuestionDefinition> = {
+  // These three are the same queries as get_sales_summary (grouped by month,
+  // product or customer), so they share its code: one place to fix or speed up.
   monthly_revenue: {
-    description: "revenue and number of orders for each month, oldest first",
+    description: "revenue, orders and units sold for each month, oldest first",
     usesLimit: false,
-    run: (sql, { orgId, year }) => sql`
-      SELECT to_char(date_trunc('month', o.order_date), 'YYYY-MM')   AS month,
-             count(DISTINCT o.order_id)::int                         AS orders,
-             round(sum(oi.quantity * oi.unit_price), 2)::float8      AS revenue
-      FROM public.orders AS o
-      JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
-      WHERE o.org_id = ${orgId}
-        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
-      GROUP BY 1
-      ORDER BY 1` as Promise<Row[]>,
+    run: (sql, { orgId, year, limit }) => salesSummary(sql, orgId, { groupBy: "month", ...yearRange(year), limit }),
   },
   top_products: {
-    description: "best-selling products by revenue, with units sold",
+    description: "best-selling products by revenue, with their category and units sold",
     usesLimit: true,
-    run: (sql, { orgId, year, limit }) => sql`
-      SELECT p.name                                             AS product,
-             c.name                                             AS category,
-             sum(oi.quantity)::int                              AS units_sold,
-             round(sum(oi.quantity * oi.unit_price), 2)::float8 AS revenue
-      FROM public.order_items AS oi
-      JOIN public.orders     AS o ON o.org_id = oi.org_id AND o.order_id = oi.order_id
-      JOIN public.products   AS p ON p.org_id = oi.org_id AND p.product_id = oi.product_id
-      JOIN public.categories AS c ON c.org_id = p.org_id AND c.category_id = p.category_id
-      WHERE oi.org_id = ${orgId}
-        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
-      GROUP BY p.product_id, p.name, c.name
-      ORDER BY revenue DESC, p.name
-      LIMIT ${limit}` as Promise<Row[]>,
+    run: (sql, { orgId, year, limit }) => salesSummary(sql, orgId, { groupBy: "product", ...yearRange(year), limit }),
   },
   best_customers: {
     description: "customers who spent the most, with their city and number of orders",
     usesLimit: true,
-    run: (sql, { orgId, year, limit }) => sql`
-      SELECT cu.name                                            AS customer,
-             cu.city                                            AS city,
-             count(DISTINCT o.order_id)::int                    AS orders,
-             round(sum(oi.quantity * oi.unit_price), 2)::float8 AS revenue
-      FROM public.orders AS o
-      JOIN public.customers   AS cu ON cu.org_id = o.org_id AND cu.customer_id = o.customer_id
-      JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
-      WHERE o.org_id = ${orgId}
-        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
-      GROUP BY cu.customer_id, cu.name, cu.city
-      ORDER BY revenue DESC, cu.name
-      LIMIT ${limit}` as Promise<Row[]>,
+    run: (sql, { orgId, year, limit }) => salesSummary(sql, orgId, { groupBy: "customer", ...yearRange(year), limit }),
   },
   revenue_by_category: {
     description: "revenue and units sold for each product category, largest first",
@@ -294,6 +262,195 @@ export const BUSINESS_QUESTIONS: Record<Question, QuestionDefinition> = {
       LIMIT ${limit}` as Promise<Row[]>,
   },
 };
+
+// ---------------------------------------------------------------------------
+// get_sales_summary (also behind three of the business questions above)
+
+export const SUMMARY_GROUPS = ["month", "product", "customer"] as const;
+export type SummaryGroup = (typeof SUMMARY_GROUPS)[number];
+
+// A date range, either end optional. Dates are "YYYY-MM-DD"; both ends count.
+export interface DateRange {
+  from: string | null;
+  to: string | null;
+}
+
+// A year as a date range, so the business questions can reuse the summary.
+function yearRange(year: number | null): DateRange {
+  return year === null ? { from: null, to: null } : { from: `${year}-01-01`, to: `${year}-12-31` };
+}
+
+// Months are few, so they all come back (up to ten years of them); the limit
+// applies to the product and customer rankings.
+const MAX_MONTHS = 120;
+
+// Revenue, orders and units for the company's sales, one row per month,
+// product or customer. Months are oldest first; products and customers are
+// ranked by revenue. The same order and line filters as every other query.
+export async function salesSummary(
+  sql: Sql,
+  orgId: string,
+  { groupBy, from, to, limit }: { groupBy: SummaryGroup } & DateRange & { limit: number },
+): Promise<Row[]> {
+  switch (groupBy) {
+    case "month":
+      return (await sql`
+        SELECT to_char(date_trunc('month', o.order_date), 'YYYY-MM')   AS month,
+               count(DISTINCT o.order_id)::int                         AS orders,
+               sum(oi.quantity)::int                                   AS units_sold,
+               round(sum(oi.quantity * oi.unit_price), 2)::float8      AS revenue
+        FROM public.orders AS o
+        JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
+        WHERE o.org_id = ${orgId}
+          AND (${from}::date IS NULL OR o.order_date >= ${from}::date)
+          AND (${to}::date IS NULL OR o.order_date <= ${to}::date)
+        GROUP BY 1
+        ORDER BY 1
+        LIMIT ${MAX_MONTHS}`) as Row[];
+    case "product":
+      return (await sql`
+        SELECT p.name                                             AS product,
+               c.name                                             AS category,
+               count(DISTINCT o.order_id)::int                    AS orders,
+               sum(oi.quantity)::int                              AS units_sold,
+               round(sum(oi.quantity * oi.unit_price), 2)::float8 AS revenue
+        FROM public.order_items AS oi
+        JOIN public.orders     AS o ON o.org_id = oi.org_id AND o.order_id = oi.order_id
+        JOIN public.products   AS p ON p.org_id = oi.org_id AND p.product_id = oi.product_id
+        JOIN public.categories AS c ON c.org_id = p.org_id AND c.category_id = p.category_id
+        WHERE oi.org_id = ${orgId}
+          AND (${from}::date IS NULL OR o.order_date >= ${from}::date)
+          AND (${to}::date IS NULL OR o.order_date <= ${to}::date)
+        GROUP BY p.product_id, p.name, c.name
+        ORDER BY revenue DESC, p.name
+        LIMIT ${limit}`) as Row[];
+    case "customer":
+      return (await sql`
+        SELECT cu.name                                            AS customer,
+               cu.email                                           AS email,
+               cu.city                                            AS city,
+               count(DISTINCT o.order_id)::int                    AS orders,
+               sum(oi.quantity)::int                              AS units_sold,
+               round(sum(oi.quantity * oi.unit_price), 2)::float8 AS revenue
+        FROM public.orders AS o
+        JOIN public.customers   AS cu ON cu.org_id = o.org_id AND cu.customer_id = o.customer_id
+        JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
+        WHERE o.org_id = ${orgId}
+          AND (${from}::date IS NULL OR o.order_date >= ${from}::date)
+          AND (${to}::date IS NULL OR o.order_date <= ${to}::date)
+        GROUP BY cu.customer_id, cu.name, cu.email, cu.city
+        ORDER BY revenue DESC, cu.name
+        LIMIT ${limit}`) as Row[];
+  }
+}
+
+// The whole range in one row, so a summary can say "out of how much".
+export async function salesTotals(sql: Sql, orgId: string, { from, to }: DateRange): Promise<Row> {
+  const [row] = await sql`
+    SELECT count(DISTINCT o.order_id)::int                         AS orders,
+           coalesce(sum(oi.quantity), 0)::int                      AS units_sold,
+           coalesce(round(sum(oi.quantity * oi.unit_price), 2), 0)::float8 AS revenue
+    FROM public.orders AS o
+    JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
+    WHERE o.org_id = ${orgId}
+      AND (${from}::date IS NULL OR o.order_date >= ${from}::date)
+      AND (${to}::date IS NULL OR o.order_date <= ${to}::date)`;
+  return (row ?? { orders: 0, units_sold: 0, revenue: 0 }) as Row;
+}
+
+// ---------------------------------------------------------------------------
+// list_orders
+
+export interface OrderFilters extends DateRange {
+  customerEmail: string | null;
+  product: string | null;
+}
+
+// Where the previous page stopped: its last order. Orders are listed newest
+// first, by (order_date, order_id), so the next page is simply "orders that
+// come after this one in that order". Unlike "skip the first 50" (OFFSET), it
+// stays right when a new order arrives between two pages, and it doesn't get
+// slower deep into the list.
+interface Cursor {
+  date: string; // YYYY-MM-DD
+  orderId: string; // SO-1234
+}
+
+// The cursor the model sees is opaque: base64url of a tiny JSON object. The
+// model passes it back unchanged; it can't usefully edit it.
+export function encodeCursor(cursor: Cursor): string {
+  return btoa(JSON.stringify({ d: cursor.date, o: cursor.orderId }))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+// Returns null for anything that isn't a cursor we made, so the tool can say so.
+export function decodeCursor(text: string): Cursor | null {
+  try {
+    const json = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+    const value = JSON.parse(json) as { d?: unknown; o?: unknown };
+    if (typeof value.d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value.d)) return null;
+    if (typeof value.o !== "string" || !/^SO-\d{1,9}$/.test(value.o)) return null;
+    return { date: value.d, orderId: value.o };
+  } catch {
+    return null;
+  }
+}
+
+export interface OrderPage {
+  orders: Row[];
+  nextCursor: string | null;
+}
+
+// One page of the company's orders, newest first, with each order's customer,
+// number of lines and total. Asks for one row more than the page size: if it
+// comes back, there's a next page, and the cursor points after the last order
+// shown.
+export async function listOrders(
+  sql: Sql,
+  orgId: string,
+  filters: OrderFilters,
+  limit: number,
+  after: Cursor | null,
+): Promise<OrderPage> {
+  const { from, to, customerEmail, product } = filters;
+  const rows = (await sql`
+    SELECT o.order_id                                          AS order_id,
+           o.order_date::text                                  AS order_date,
+           cu.name                                             AS customer,
+           cu.email                                            AS email,
+           count(oi.product_id)::int                           AS lines,
+           round(sum(oi.quantity * oi.unit_price), 2)::float8  AS total
+    FROM public.orders AS o
+    JOIN public.customers   AS cu ON cu.org_id = o.org_id AND cu.customer_id = o.customer_id
+    JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
+    WHERE o.org_id = ${orgId}
+      AND (${from}::date IS NULL OR o.order_date >= ${from}::date)
+      AND (${to}::date IS NULL OR o.order_date <= ${to}::date)
+      AND (${customerEmail}::text IS NULL OR lower(cu.email) = lower(${customerEmail}::text))
+      AND (${product}::text IS NULL OR EXISTS (
+            SELECT 1
+            FROM public.order_items AS f
+            JOIN public.products AS p ON p.org_id = f.org_id AND p.product_id = f.product_id
+            WHERE f.org_id = o.org_id AND f.order_id = o.order_id
+              AND lower(p.name) = lower(${product}::text)))
+      -- The cursor: only orders that come after the last one already shown.
+      AND (${after?.date ?? null}::date IS NULL
+           OR (o.order_date, o.order_id) < (${after?.date ?? null}::date, ${after?.orderId ?? null}::text))
+    GROUP BY o.order_id, o.order_date, cu.name, cu.email
+    ORDER BY o.order_date DESC, o.order_id DESC
+    LIMIT ${limit + 1}`) as Row[];
+
+  const hasMore = rows.length > limit;
+  const orders = hasMore ? rows.slice(0, limit) : rows;
+  const last = orders.at(-1);
+  return {
+    orders,
+    nextCursor:
+      hasMore && last ? encodeCursor({ date: String(last.order_date), orderId: String(last.order_id) }) : null,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // compare_designs

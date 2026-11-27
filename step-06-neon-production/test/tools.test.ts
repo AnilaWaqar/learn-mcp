@@ -23,7 +23,9 @@ async function call(tool: string, args: Record<string, unknown>): Promise<JsonRp
 interface ListedTool {
   name: string;
   description?: string;
-  inputSchema: { properties?: Record<string, { type?: string; enum?: unknown[] }> };
+  inputSchema: {
+    properties?: Record<string, { type?: string; enum?: unknown[]; format?: string; pattern?: string; maxLength?: number }>;
+  };
   outputSchema?: unknown;
   annotations?: { title?: string; readOnlyHint?: boolean; destructiveHint?: boolean };
 }
@@ -34,9 +36,16 @@ async function listTools(): Promise<ListedTool[]> {
 }
 
 describe("the tools the model sees", () => {
-  it("are the three sales tools and the admin tool, and nothing else", async () => {
+  it("are the five sales tools and the admin tool, and nothing else", async () => {
     const names = (await listTools()).map((tool) => tool.name).sort();
-    expect(names).toEqual(["answer_business_question", "compare_designs", "describe_schema", "list_company_members"]);
+    expect(names).toEqual([
+      "answer_business_question",
+      "compare_designs",
+      "describe_schema",
+      "get_sales_summary",
+      "list_company_members",
+      "list_orders",
+    ]);
   });
 
   it("are all read-only, with a title and an output schema", async () => {
@@ -48,11 +57,14 @@ describe("the tools the model sees", () => {
     }
   });
 
-  it("never take free text, so no SQL can get in: every string input is an enum", async () => {
+  it("never take open-ended text: every string input is an enum, or has a format, pattern or length limit", async () => {
+    // A value can never become SQL anyway (every value is a parameter), but
+    // tight inputs keep the model sending what the tool expects.
     for (const tool of await listTools()) {
       for (const [name, property] of Object.entries(tool.inputSchema.properties ?? {})) {
         if (property.type === "string") {
-          expect(property.enum, `${tool.name}.${name} is free text`).toBeDefined();
+          const bounded = property.enum ?? property.format ?? property.pattern ?? property.maxLength;
+          expect(bounded, `${tool.name}.${name} is unbounded free text`).toBeDefined();
         }
       }
     }
@@ -80,6 +92,12 @@ describe("bad input", () => {
     ["answer_business_question", { question: "monthly_revenue", year: 1999 }, "2000 or later"],
     ["describe_schema", { table: "pg_user" }, "table must be one of"],
     ["compare_designs", { comparison: "everything" }, "comparison must be one of"],
+    ["list_orders", { from: "2025-13-45" }, "YYYY-MM-DD"],
+    ["list_orders", { from: "2025-06-01", to: "2025-01-01" }, "from must be on or before to"],
+    ["list_orders", { customer_email: "not-an-email" }, "must be an email address"],
+    ["list_orders", { limit: 51 }, "Use nextCursor"],
+    ["list_orders", { cursor: "garbage" }, "isn't one list_orders made"],
+    ["get_sales_summary", { group_by: "weekday" }, "group_by must be one of"],
   ])("%s %j is refused with a hint", async (tool, args, hint) => {
     const reply = await call(tool, args);
     expect(reply.result?.isError).toBe(true);

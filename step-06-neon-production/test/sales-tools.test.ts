@@ -189,4 +189,101 @@ describe.skipIf(!hasDatabase)("tenant isolation", () => {
     );
     expect(result.normalizedDesign).toEqual([{ revenue: null }]);
   });
+
+  it("gives Bob no orders and no sales, page or summary", async () => {
+    const page = structured<{ orders: unknown[]; nextCursor: string | null }>(await call(bob, "list_orders", {}));
+    expect(page).toEqual({ orders: [], nextCursor: null });
+    const summary = structured<{ rows: unknown[]; totals: Record<string, number> }>(
+      await call(bob, "get_sales_summary", { group_by: "customer" }),
+    );
+    expect(summary.rows).toEqual([]);
+    expect(summary.totals).toEqual({ orders: 0, units_sold: 0, revenue: 0 });
+  });
+});
+
+type Page = { orders: Record<string, string | number>[]; nextCursor: string | null };
+
+describe.skipIf(!hasDatabase)("list_orders", () => {
+  it("pages through every order exactly once, newest first", async () => {
+    const seen: string[] = [];
+    const dates: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const args: Record<string, unknown> = { limit: 50, ...(cursor && { cursor }) };
+      const page: Page = structured<Page>(await call(alice, "list_orders", args));
+      for (const order of page.orders) {
+        seen.push(String(order.order_id));
+        dates.push(String(order.order_date));
+      }
+      cursor = page.nextCursor;
+      pages++;
+    } while (cursor && pages < 10);
+
+    expect(pages).toBe(4); // 50 + 50 + 50 + 17
+    expect(seen).toHaveLength(167);
+    expect(new Set(seen).size).toBe(167);
+    expect(dates).toEqual([...dates].sort().reverse());
+  });
+
+  it("adds up, across all pages, to the company's revenue", async () => {
+    let total = 0;
+    let cursor: string | null = null;
+    do {
+      const args: Record<string, unknown> = { limit: 50, ...(cursor && { cursor }) };
+      const page: Page = structured<Page>(await call(alice, "list_orders", args));
+      total += page.orders.reduce((sum, order) => sum + Number(order.total), 0);
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(total).toBeCloseTo(24889.74, 2);
+  });
+
+  it("filters by customer, by product and by date range", async () => {
+    const sara = structured<Page>(
+      await call(alice, "list_orders", { customer_email: "SARA.MALIK@example.com", limit: 50 }),
+    );
+    expect(sara.orders.length).toBeGreaterThan(0);
+    expect(new Set(sara.orders.map((o) => o.email))).toEqual(new Set(["sara.malik@example.com"]));
+
+    const sleeve = structured<Page>(await call(alice, "list_orders", { product: "laptop sleeve 15in" }));
+    expect(sleeve.orders.map((o) => o.order_id)).toEqual(["SO-1163"]);
+
+    const march = structured<Page>(
+      await call(alice, "list_orders", { from: "2025-03-01", to: "2025-03-31", limit: 50 }),
+    );
+    expect(march.orders.length).toBeGreaterThan(0);
+    for (const order of march.orders) expect(String(order.order_date)).toMatch(/^2025-03-/);
+  });
+
+  it("says so when nothing matches, instead of looking like an empty company", async () => {
+    const reply = await call(alice, "list_orders", { customer_email: "nobody@example.com" });
+    expect(structured<Page>(reply).orders).toEqual([]);
+    expect((reply.result?.content as { text: string }[])[0]!.text).toContain("No orders match these filters");
+  });
+});
+
+describe.skipIf(!hasDatabase)("get_sales_summary", () => {
+  type Summary = { rows: Record<string, string | number>[]; totals: Record<string, number> };
+
+  it("groups by month, product and customer, each adding up to the same revenue", async () => {
+    for (const group_by of ["month", "product", "customer"]) {
+      const { rows, totals } = structured<Summary>(
+        await call(alice, "get_sales_summary", { group_by, limit: 50 }),
+      );
+      expect(totals).toEqual({ orders: 167, units_sold: expect.any(Number), revenue: 24889.74 });
+      const sum = rows.reduce((total, row) => total + Number(row.revenue), 0);
+      expect(sum, group_by).toBeCloseTo(24889.74, 2);
+    }
+  });
+
+  it("respects a date range and the limit", async () => {
+    const q1 = structured<Summary>(
+      await call(alice, "get_sales_summary", { group_by: "month", from: "2025-01-01", to: "2025-03-31" }),
+    );
+    expect(q1.rows.map((row) => row.month)).toEqual(["2025-01", "2025-02", "2025-03"]);
+
+    const top3 = structured<Summary>(await call(alice, "get_sales_summary", { group_by: "product", limit: 3 }));
+    expect(top3.rows).toHaveLength(3);
+    expect(top3.rows[0]!.product).toBe("Ergonomic chair");
+  });
 });

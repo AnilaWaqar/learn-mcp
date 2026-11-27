@@ -2,7 +2,7 @@
 
 The step 05 sales server, made ready for real clients: Hyperdrive in front of Neon, a least-privilege database role, paged and transactional tools, and row-level security.
 
-*(This file grows as the step is built. Done so far: README prompts 1 to 3.)*
+*(This file grows as the step is built. Done so far: README prompts 1 to 4.)*
 
 ## Branches
 
@@ -96,6 +96,46 @@ Paste the `id` it prints into `wrangler.jsonc` (the id isn't a secret).
 - **Test setup** that the Worker's role isn't allowed to do (seeding a test company, reading the staging tables) uses a separate owner connection (`test/owner.ts`), which only the tests get.
 - `test/db.test.ts` checks the Worker logs in as `stockroom_app`, isn't a superuser, can't bypass RLS, and can't change the schema, update, delete, add customers or read `schema_migrations`.
 
+## List and summary tools
+
+Two new read-only tools, so the model can work with thousands of orders without filling its context.
+
+### `list_orders`: one page at a time
+
+| Input | Meaning |
+| --- | --- |
+| `from`, `to` | Dates as `YYYY-MM-DD`, both ends included. `from` after `to` is refused. |
+| `customer_email` | One customer's orders (case doesn't matter). Must be an email. |
+| `product` | Orders that include this product, by its exact name (case doesn't matter). At most 120 characters. |
+| `limit` | Orders per page, 1 to 50 (default 20). |
+| `cursor` | The `nextCursor` from the previous page. |
+
+Each order comes back with its number, date, customer, number of lines and total, newest first.
+
+**Why a cursor and not "skip the first 50".** The usual way to page is `LIMIT 50 OFFSET 100`. It has two problems for a live system. If a new order arrives between page 1 and page 2, everything shifts by one, and the model sees an order twice (or misses one). And `OFFSET 10000` makes Postgres walk past 10,000 rows to throw them away. Instead, the cursor remembers **where the last page stopped**: the date and number of its last order. The next page asks for "orders that come after this one", `(order_date, order_id) < (last date, last number)`, which an index answers directly and which new orders can't disturb.
+
+The cursor the model sees is opaque (base64url of a small JSON object). A cursor that isn't one we made gets a clear "start again without a cursor" error, never a database error.
+
+The query asks for **one more row than the page size**. If it comes back, there's a next page; the extra row is dropped.
+
+### `get_sales_summary`: totals instead of rows
+
+`group_by` is `month`, `product` or `customer`, with an optional `from`/`to`. Each row has orders, units sold and revenue; months come oldest first, products and customers ranked by revenue (top `limit`). It also returns the **totals** for the whole range, so the model can say "out of 24,889.74".
+
+**Reused, not copied.** The README asks to reuse the queries behind `answer_business_question` where they fit. Three of its questions were exactly a summary grouped by month, product or customer, so `monthly_revenue`, `top_products` and `best_customers` now call `salesSummary` with the year turned into a date range. The SQL lives in one place. Their answers gained a column or two (units sold, the customer's email), nothing was lost.
+
+### Input rule, updated
+
+In step 05 a test checked that **every** text input was a fixed list. A customer's email or a product's name can't be a fixed list, so the rule is now: every text input is a fixed list, **or** has a format, a pattern or a length limit (`email`, `YYYY-MM-DD`, at most 120 characters). Either way the value is a **parameter**, never part of the SQL text.
+
+### Tests
+
+- Paging through Alice's company 50 at a time takes exactly **4 pages** (50 + 50 + 50 + 17), sees all **167** orders **once each**, newest first, and the totals add up to **24,889.74**.
+- Filters: by customer email (in any case), by product (only `SO-1163` has the laptop sleeve), by a March date range.
+- The summary by month, by product and by customer each adds up to **24,889.74**, with totals of 167 orders.
+- Bad input is refused with a hint: an impossible date, `from` after `to`, a non-email, `limit` 51, a made-up cursor, an unknown `group_by`.
+- **Tenant isolation:** Bob gets no orders and no sales from either tool.
+
 ## Run and test
 
 ```powershell
@@ -106,4 +146,4 @@ npm.cmd test
 npm.cmd run typecheck
 ```
 
-`npm.cmd test` runs 58 tests, all passing three times in a row. The database tests use `.dev.vars` and are skipped without it. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.
+`npm.cmd test` runs 71 tests, all passing three times in a row. The database tests use `.dev.vars` and are skipped without it. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.
