@@ -1,0 +1,116 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { createExecutionContext } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
+import { createMcpHandler } from "agents/mcp/server";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { Sql } from "../src/db";
+import { registerSalesTools } from "../src/sales-tools";
+import { connectUser, type ConnectedUser } from "./auth";
+import { bearer, mcpRequest, readReply, toolCall, type JsonRpcResponse } from "./mcp";
+
+// What the model sees, and how bad input is refused. These run offline: input
+// validation happens before any database query.
+let user: ConnectedUser;
+beforeAll(async () => {
+  user = await connectUser("Tools tester");
+});
+
+let nextId = 1;
+async function call(tool: string, args: Record<string, unknown>): Promise<JsonRpcResponse> {
+  return readReply(await exports.default.fetch(toolCall(nextId++, tool, args, user.token)));
+}
+
+interface ListedTool {
+  name: string;
+  description?: string;
+  inputSchema: { properties?: Record<string, { type?: string; enum?: unknown[] }> };
+  outputSchema?: unknown;
+  annotations?: { title?: string; readOnlyHint?: boolean; destructiveHint?: boolean };
+}
+
+async function listTools(): Promise<ListedTool[]> {
+  const reply = await readReply(await exports.default.fetch(mcpRequest(nextId++, "tools/list", {}, bearer(user.token))));
+  return reply.result?.tools as ListedTool[];
+}
+
+describe("the tools the model sees", () => {
+  it("are the three sales tools and the admin tool, and nothing else", async () => {
+    const names = (await listTools()).map((tool) => tool.name).sort();
+    expect(names).toEqual(["answer_business_question", "compare_designs", "describe_schema", "list_company_members"]);
+  });
+
+  it("are all read-only, with a title and an output schema", async () => {
+    for (const tool of await listTools()) {
+      expect(tool.annotations?.readOnlyHint, `${tool.name} must be read-only`).toBe(true);
+      expect(tool.annotations?.destructiveHint, `${tool.name} must not be destructive`).toBe(false);
+      expect(tool.annotations?.title, `${tool.name} needs an annotations.title`).toBeTruthy();
+      expect(tool.outputSchema, `${tool.name} needs an outputSchema`).toBeDefined();
+    }
+  });
+
+  it("never take free text, so no SQL can get in: every string input is an enum", async () => {
+    for (const tool of await listTools()) {
+      for (const [name, property] of Object.entries(tool.inputSchema.properties ?? {})) {
+        if (property.type === "string") {
+          expect(property.enum, `${tool.name}.${name} is free text`).toBeDefined();
+        }
+      }
+    }
+  });
+
+  it("name every business question and comparison in their descriptions", async () => {
+    const tools = await listTools();
+    const answer = tools.find((tool) => tool.name === "answer_business_question")!;
+    const questions = answer.inputSchema.properties?.question?.enum as string[];
+    expect(questions).toHaveLength(10);
+    for (const question of questions) expect(answer.description).toContain(question);
+
+    const compare = tools.find((tool) => tool.name === "compare_designs")!;
+    for (const comparison of compare.inputSchema.properties?.comparison?.enum as string[]) {
+      expect(compare.description).toContain(comparison);
+    }
+  });
+});
+
+describe("bad input", () => {
+  it.each([
+    ["answer_business_question", { question: "SELECT * FROM customers" }, "question must be one of"],
+    ["answer_business_question", { question: "top_products", limit: 0 }, "limit must be at least 1"],
+    ["answer_business_question", { question: "top_products", limit: 500 }, "limit can be at most 50"],
+    ["answer_business_question", { question: "monthly_revenue", year: 1999 }, "2000 or later"],
+    ["describe_schema", { table: "pg_user" }, "table must be one of"],
+    ["compare_designs", { comparison: "everything" }, "comparison must be one of"],
+  ])("%s %j is refused with a hint", async (tool, args, hint) => {
+    const reply = await call(tool, args);
+    expect(reply.result?.isError).toBe(true);
+    expect((reply.result?.content as { text: string }[])[0]!.text).toContain(hint);
+  });
+});
+
+describe("a database failure", () => {
+  it("is reported as a safe next step, and the real error goes to the logs", async () => {
+    // A throwaway server whose database is down.
+    const down: () => Sql = () => {
+      throw new Error("connect ECONNREFUSED 10.0.0.1:5432 (internal detail)");
+    };
+    const caller = { userId: "user_x", orgId: "org_x", role: "member" as const, clientId: "test" };
+    const handler = createMcpHandler(() => {
+      const server = new McpServer({ name: "down", version: "0.0.0" });
+      registerSalesTools(server, down, caller);
+      return server;
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const reply = await readReply(
+        await handler(toolCall(1, "describe_schema", {}), env, createExecutionContext()),
+      );
+      const text = (reply.result?.content as { text: string }[])[0]!.text;
+      expect(reply.result?.isError).toBe(true);
+      expect(text).toContain("Try again in a moment");
+      expect(text).not.toContain("internal detail");
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+});

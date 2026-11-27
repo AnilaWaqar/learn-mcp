@@ -1,0 +1,14 @@
+# Local secrets for `wrangler dev`, the tests and `npm run db:migrate` go in
+# .dev.vars (never committed). Copy this file to .dev.vars and replace the
+# placeholders.
+
+# Your Neon connection string for this step: Neon console > learn-mcp >
+# Connect > Branch: step-06 (pooled). In production, set it with:
+#   npx wrangler secret put DATABASE_URL
+DATABASE_URL=postgresql://user:password@your-endpoint-pooler.region.aws.neon.tech/neondb?sslmode=require
+
+# Better Auth signs cookies and the OAuth query with this, and encrypts the
+# token-signing key stored in D1. Make one with:
+#   node -e "console.log(crypto.randomBytes(32).toString('base64url'))"
+# In production, set it with: npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-me-with-at-least-32-random-characters

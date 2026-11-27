@@ -1,0 +1,466 @@
+// Every query the sales tools run. Three rules hold for all of them:
+//
+// 1. The SQL is fixed, written and reviewed here. The model picks WHICH
+//    question to ask (an enum), never the SQL itself, so it can't read or
+//    change anything we didn't write.
+// 2. Values go in as parameters. Neon's sql`...` tagged template sends each
+//    ${value} separately from the SQL text, so a value can never become SQL.
+// 3. Every query on company data filters on org_id = the caller's company,
+//    which comes from the verified token (identity.ts), never from the model.
+//
+// Money comes back from Postgres as `numeric`, which the driver returns as a
+// string to avoid rounding. We round to cents in SQL and cast to float8, so
+// the tools return plain numbers.
+import type { Sql } from "./db";
+
+type Row = Record<string, string | number | boolean | null>;
+
+// ---------------------------------------------------------------------------
+// describe_schema
+
+// The tables the tools work with. staging.* (the spreadsheet and the 1NF to
+// 3NF steps) and schema_migrations are left out on purpose.
+export const SALES_TABLES = ["categories", "products", "customers", "orders", "order_items"] as const;
+export type SalesTable = (typeof SALES_TABLES)[number];
+
+export interface TableDescription {
+  name: SalesTable;
+  description: string;
+  rowsInYourCompany: number;
+  columns: { name: string; type: string; required: boolean; description: string }[];
+  primaryKey: string;
+  foreignKeys: string[];
+  unique: string[];
+  checks: string[];
+}
+
+// Read from Postgres's own catalog, so the description is always the real,
+// current schema (and its COMMENTs from migration 0006).
+export async function describeSchema(sql: Sql, orgId: string, only?: SalesTable): Promise<TableDescription[]> {
+  const tables: string[] = only ? [only] : [...SALES_TABLES];
+
+  const columns = await sql`
+    SELECT c.relname                                AS table_name,
+           obj_description(c.oid, 'pg_class')       AS table_comment,
+           a.attname                                AS column_name,
+           format_type(a.atttypid, a.atttypmod)     AS data_type,
+           a.attnotnull                             AS required,
+           col_description(c.oid, a.attnum)         AS column_comment
+    FROM pg_class AS c
+    JOIN pg_namespace AS n ON n.oid = c.relnamespace
+    JOIN pg_attribute AS a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+    WHERE n.nspname = 'public' AND c.relname = ANY(${tables}::text[])
+    ORDER BY array_position(${tables}::text[], c.relname::text), a.attnum`;
+
+  const constraints = await sql`
+    SELECT cl.relname                     AS table_name,
+           con.contype                    AS kind,
+           pg_get_constraintdef(con.oid)  AS definition
+    FROM pg_constraint AS con
+    JOIN pg_class AS cl ON cl.oid = con.conrelid
+    JOIN pg_namespace AS n ON n.oid = cl.relnamespace
+    WHERE n.nspname = 'public' AND cl.relname = ANY(${tables}::text[])
+    ORDER BY cl.relname, con.contype, con.conname`;
+
+  // How many rows of each table belong to the caller's company.
+  const [counts] = await sql`
+    SELECT (SELECT count(*) FROM public.categories  WHERE org_id = ${orgId})::int AS categories,
+           (SELECT count(*) FROM public.products    WHERE org_id = ${orgId})::int AS products,
+           (SELECT count(*) FROM public.customers   WHERE org_id = ${orgId})::int AS customers,
+           (SELECT count(*) FROM public.orders      WHERE org_id = ${orgId})::int AS orders,
+           (SELECT count(*) FROM public.order_items WHERE org_id = ${orgId})::int AS order_items`;
+
+  return tables.map((name) => {
+    const own = columns.filter((column) => column.table_name === name);
+    const defs = (kind: string) =>
+      constraints.filter((c) => c.table_name === name && c.kind === kind).map((c) => String(c.definition));
+    return {
+      name: name as SalesTable,
+      description: String(own[0]?.table_comment ?? ""),
+      rowsInYourCompany: Number(counts?.[name] ?? 0),
+      columns: own.map((column) => ({
+        name: String(column.column_name),
+        type: String(column.data_type),
+        required: Boolean(column.required),
+        description: String(column.column_comment ?? ""),
+      })),
+      primaryKey: defs("p")[0] ?? "",
+      foreignKeys: defs("f"),
+      unique: defs("u"),
+      checks: defs("c"),
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// answer_business_question
+
+export const QUESTIONS = [
+  "monthly_revenue",
+  "top_products",
+  "best_customers",
+  "revenue_by_category",
+  "revenue_by_city",
+  "average_order_value",
+  "sales_by_weekday",
+  "repeat_customers",
+  "slow_moving_products",
+  "recent_orders",
+] as const;
+export type Question = (typeof QUESTIONS)[number];
+
+export interface QuestionInput {
+  orgId: string;
+  year: number | null; // null: all years
+  limit: number;
+}
+
+interface QuestionDefinition {
+  // What the question answers, shown to the model in the tool description.
+  description: string;
+  // Whether `limit` changes the answer (for the reply text).
+  usesLimit: boolean;
+  run: (sql: Sql, input: QuestionInput) => Promise<Row[]>;
+}
+
+export const BUSINESS_QUESTIONS: Record<Question, QuestionDefinition> = {
+  monthly_revenue: {
+    description: "revenue and number of orders for each month, oldest first",
+    usesLimit: false,
+    run: (sql, { orgId, year }) => sql`
+      SELECT to_char(date_trunc('month', o.order_date), 'YYYY-MM')   AS month,
+             count(DISTINCT o.order_id)::int                         AS orders,
+             round(sum(oi.quantity * oi.unit_price), 2)::float8      AS revenue
+      FROM public.orders AS o
+      JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
+      WHERE o.org_id = ${orgId}
+        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
+      GROUP BY 1
+      ORDER BY 1` as Promise<Row[]>,
+  },
+  top_products: {
+    description: "best-selling products by revenue, with units sold",
+    usesLimit: true,
+    run: (sql, { orgId, year, limit }) => sql`
+      SELECT p.name                                             AS product,
+             c.name                                             AS category,
+             sum(oi.quantity)::int                              AS units_sold,
+             round(sum(oi.quantity * oi.unit_price), 2)::float8 AS revenue
+      FROM public.order_items AS oi
+      JOIN public.orders     AS o ON o.org_id = oi.org_id AND o.order_id = oi.order_id
+      JOIN public.products   AS p ON p.org_id = oi.org_id AND p.product_id = oi.product_id
+      JOIN public.categories AS c ON c.org_id = p.org_id AND c.category_id = p.category_id
+      WHERE oi.org_id = ${orgId}
+        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
+      GROUP BY p.product_id, p.name, c.name
+      ORDER BY revenue DESC, p.name
+      LIMIT ${limit}` as Promise<Row[]>,
+  },
+  best_customers: {
+    description: "customers who spent the most, with their city and number of orders",
+    usesLimit: true,
+    run: (sql, { orgId, year, limit }) => sql`
+      SELECT cu.name                                            AS customer,
+             cu.city                                            AS city,
+             count(DISTINCT o.order_id)::int                    AS orders,
+             round(sum(oi.quantity * oi.unit_price), 2)::float8 AS revenue
+      FROM public.orders AS o
+      JOIN public.customers   AS cu ON cu.org_id = o.org_id AND cu.customer_id = o.customer_id
+      JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
+      WHERE o.org_id = ${orgId}
+        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
+      GROUP BY cu.customer_id, cu.name, cu.city
+      ORDER BY revenue DESC, cu.name
+      LIMIT ${limit}` as Promise<Row[]>,
+  },
+  revenue_by_category: {
+    description: "revenue and units sold for each product category, largest first",
+    usesLimit: false,
+    run: (sql, { orgId, year }) => sql`
+      SELECT c.name                                             AS category,
+             sum(oi.quantity)::int                              AS units_sold,
+             round(sum(oi.quantity * oi.unit_price), 2)::float8 AS revenue
+      FROM public.order_items AS oi
+      JOIN public.orders     AS o ON o.org_id = oi.org_id AND o.order_id = oi.order_id
+      JOIN public.products   AS p ON p.org_id = oi.org_id AND p.product_id = oi.product_id
+      JOIN public.categories AS c ON c.org_id = p.org_id AND c.category_id = p.category_id
+      WHERE oi.org_id = ${orgId}
+        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
+      GROUP BY c.name
+      ORDER BY revenue DESC, c.name` as Promise<Row[]>,
+  },
+  revenue_by_city: {
+    description: "revenue and number of customers for each city where customers live now, largest first",
+    usesLimit: false,
+    run: (sql, { orgId, year }) => sql`
+      SELECT cu.city                                            AS city,
+             count(DISTINCT cu.customer_id)::int                AS customers,
+             round(sum(oi.quantity * oi.unit_price), 2)::float8 AS revenue
+      FROM public.orders AS o
+      JOIN public.customers   AS cu ON cu.org_id = o.org_id AND cu.customer_id = o.customer_id
+      JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
+      WHERE o.org_id = ${orgId}
+        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
+      GROUP BY cu.city
+      ORDER BY revenue DESC, cu.city` as Promise<Row[]>,
+  },
+  average_order_value: {
+    description: "number of orders and the average, smallest and largest order total",
+    usesLimit: false,
+    run: (sql, { orgId, year }) => sql`
+      SELECT count(*)::int                    AS orders,
+             round(avg(total), 2)::float8     AS average_order_value,
+             round(min(total), 2)::float8     AS smallest_order,
+             round(max(total), 2)::float8     AS largest_order
+      FROM (
+        SELECT o.order_id, sum(oi.quantity * oi.unit_price) AS total
+        FROM public.orders AS o
+        JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
+        WHERE o.org_id = ${orgId}
+          AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
+        GROUP BY o.order_id
+      ) AS per_order
+      HAVING count(*) > 0` as Promise<Row[]>,
+  },
+  sales_by_weekday: {
+    description: "orders and revenue for each day of the week, Monday first",
+    usesLimit: false,
+    run: (sql, { orgId, year }) => sql`
+      SELECT to_char(o.order_date, 'FMDay')                     AS weekday,
+             count(DISTINCT o.order_id)::int                    AS orders,
+             round(sum(oi.quantity * oi.unit_price), 2)::float8 AS revenue
+      FROM public.orders AS o
+      JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
+      WHERE o.org_id = ${orgId}
+        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
+      GROUP BY extract(isodow FROM o.order_date), to_char(o.order_date, 'FMDay')
+      ORDER BY extract(isodow FROM o.order_date)` as Promise<Row[]>,
+  },
+  repeat_customers: {
+    description: "customers who ordered more than once, most orders first, with their first and last order dates",
+    usesLimit: true,
+    run: (sql, { orgId, year, limit }) => sql`
+      SELECT cu.name                          AS customer,
+             count(*)::int                    AS orders,
+             min(o.order_date)::text          AS first_order,
+             max(o.order_date)::text          AS last_order
+      FROM public.orders AS o
+      JOIN public.customers AS cu ON cu.org_id = o.org_id AND cu.customer_id = o.customer_id
+      WHERE o.org_id = ${orgId}
+        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
+      GROUP BY cu.customer_id, cu.name
+      HAVING count(*) > 1
+      ORDER BY orders DESC, cu.name
+      LIMIT ${limit}` as Promise<Row[]>,
+  },
+  slow_moving_products: {
+    description: "products that sold the fewest units, including any that never sold",
+    usesLimit: true,
+    // A LEFT JOIN keeps products with no sales at all (0 units), and the year
+    // filter sits in the join, so it narrows the sales, not the products.
+    run: (sql, { orgId, year, limit }) => sql`
+      SELECT p.name                                  AS product,
+             p.list_price::float8                    AS list_price,
+             coalesce(sum(sold.quantity), 0)::int    AS units_sold
+      FROM public.products AS p
+      LEFT JOIN (
+        SELECT oi.product_id, oi.quantity
+        FROM public.order_items AS oi
+        JOIN public.orders AS o ON o.org_id = oi.org_id AND o.order_id = oi.order_id
+        WHERE oi.org_id = ${orgId}
+          AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
+      ) AS sold ON sold.product_id = p.product_id
+      WHERE p.org_id = ${orgId}
+      GROUP BY p.product_id, p.name, p.list_price
+      ORDER BY units_sold, p.name
+      LIMIT ${limit}` as Promise<Row[]>,
+  },
+  recent_orders: {
+    description: "the most recent orders, newest first, with the customer, number of lines and order total",
+    usesLimit: true,
+    run: (sql, { orgId, year, limit }) => sql`
+      SELECT o.order_id                                          AS order_id,
+             o.order_date::text                                  AS order_date,
+             cu.name                                             AS customer,
+             count(*)::int                                       AS lines,
+             round(sum(oi.quantity * oi.unit_price), 2)::float8  AS total
+      FROM public.orders AS o
+      JOIN public.customers   AS cu ON cu.org_id = o.org_id AND cu.customer_id = o.customer_id
+      JOIN public.order_items AS oi ON oi.org_id = o.org_id AND oi.order_id = o.order_id
+      WHERE o.org_id = ${orgId}
+        AND (${year}::int IS NULL OR extract(year FROM o.order_date) = ${year}::int)
+      GROUP BY o.order_id, o.order_date, cu.name
+      ORDER BY o.order_date DESC, o.order_id DESC
+      LIMIT ${limit}` as Promise<Row[]>,
+  },
+};
+
+// ---------------------------------------------------------------------------
+// compare_designs
+
+export const COMPARISONS = [
+  "customer_cities",
+  "customer_names",
+  "product_categories",
+  "product_catalog",
+  "total_revenue",
+] as const;
+export type Comparison = (typeof COMPARISONS)[number];
+
+export interface ComparisonResult {
+  comparison: Comparison;
+  // What the flat spreadsheet (staging.flat_sales) says.
+  flatDesign: Row[];
+  // What the caller's normalized tables say.
+  normalizedDesign: Row[];
+  // The anomaly behind the difference, in plain words.
+  anomaly: string;
+  // Why the normalized design can't have that problem.
+  why: string;
+}
+
+export const COMPARISON_DESCRIPTIONS: Record<Comparison, string> = {
+  customer_cities: "customers whose city differs between rows of the spreadsheet (update anomaly)",
+  customer_names: "customers whose name is spelled differently between rows (update anomaly)",
+  product_categories: "products filed under more than one category (update anomaly)",
+  product_catalog: "how many products each design knows about, and the cells that hold several products (first normal form)",
+  total_revenue: "total revenue: the spreadsheet can't even add it up (first normal form)",
+};
+
+export async function compareDesigns(sql: Sql, orgId: string, comparison: Comparison): Promise<ComparisonResult> {
+  switch (comparison) {
+    case "customer_cities": {
+      const flat = (await sql`
+        SELECT customer_email AS email,
+               string_agg(DISTINCT customer_city, ', ' ORDER BY customer_city) AS cities_in_spreadsheet,
+               count(DISTINCT customer_city)::int AS different_cities
+        FROM staging.flat_sales
+        GROUP BY customer_email
+        HAVING count(DISTINCT customer_city) > 1
+        ORDER BY customer_email`) as Row[];
+      const normalized = (await sql`
+        SELECT email, city AS city_now
+        FROM public.customers
+        WHERE org_id = ${orgId} AND email = ANY(${flat.map((row) => String(row.email))}::text[])
+        ORDER BY email`) as Row[];
+      return {
+        comparison,
+        flatDesign: flat,
+        normalizedDesign: normalized,
+        anomaly:
+          "Update anomaly: the spreadsheet copies a customer's city onto every order line, so when a customer " +
+          "moves, every copy must be changed. One stale copy (order SO-1122 still says Lahore) left Sara Malik in two cities.",
+        why:
+          "In the normalized design the city is stored once, in customers, and orders point at the customer. " +
+          "Moving a customer is one update of one row, and there is no second copy to forget.",
+      };
+    }
+    case "customer_names": {
+      const flat = (await sql`
+        SELECT customer_email AS email,
+               string_agg(DISTINCT customer_name, ', ' ORDER BY customer_name) AS names_in_spreadsheet,
+               count(DISTINCT customer_name)::int AS different_names
+        FROM staging.flat_sales
+        GROUP BY customer_email
+        HAVING count(DISTINCT customer_name) > 1
+        ORDER BY customer_email`) as Row[];
+      const normalized = (await sql`
+        SELECT email, name AS name_now
+        FROM public.customers
+        WHERE org_id = ${orgId} AND email = ANY(${flat.map((row) => String(row.email))}::text[])
+        ORDER BY email`) as Row[];
+      return {
+        comparison,
+        flatDesign: flat,
+        normalizedDesign: normalized,
+        anomaly:
+          "Update anomaly: the name is typed again on every row, so one row can be misspelled ('Omer' instead of 'Omar').",
+        why: "The normalized design stores each customer's name once, in customers, so there is nothing to misspell twice.",
+      };
+    }
+    case "product_categories": {
+      const flat = (await sql`
+        SELECT product_name AS product,
+               string_agg(DISTINCT product_category, ', ' ORDER BY product_category) AS categories_in_spreadsheet,
+               count(DISTINCT product_category)::int AS different_categories
+        FROM staging.flat_sales
+        GROUP BY product_name
+        HAVING count(DISTINCT product_category) > 1
+        ORDER BY product_name`) as Row[];
+      const normalized = (await sql`
+        SELECT p.name AS product, c.name AS category_now
+        FROM public.products AS p
+        JOIN public.categories AS c ON c.org_id = p.org_id AND c.category_id = p.category_id
+        WHERE p.org_id = ${orgId} AND p.name = ANY(${flat.map((row) => String(row.product))}::text[])
+        ORDER BY p.name`) as Row[];
+      return {
+        comparison,
+        flatDesign: flat,
+        normalizedDesign: normalized,
+        anomaly: "Update anomaly: the category is copied onto every sale, and one row files the desk lamp under Office.",
+        why:
+          "A normalized product has exactly one category, and it must be a row in categories, so a product can't be in " +
+          "two categories or in one that doesn't exist.",
+      };
+    }
+    case "product_catalog": {
+      const flat = (await sql`
+        SELECT count(DISTINCT product_name)::int AS distinct_product_cells,
+               count(DISTINCT product_name) FILTER (WHERE product_name LIKE '%,%')::int AS cells_with_several_products,
+               string_agg(DISTINCT product_name, ' | ') FILTER (WHERE product_name LIKE '%,%') AS examples
+        FROM staging.flat_sales`) as Row[];
+      const normalized = (await sql`
+        SELECT count(*)::int AS products
+        FROM public.products
+        WHERE org_id = ${orgId}`) as Row[];
+      return {
+        comparison,
+        flatDesign: flat,
+        normalizedDesign: normalized,
+        anomaly:
+          "First normal form is broken: some cells hold several products ('Notebook A5, Gel pen (10-pack)'), so " +
+          "counting distinct product names counts those lists as extra products, and the spreadsheet can't say how many products it sells.",
+        why:
+          "In first normal form every cell holds one value, so each product is one row in products and can be counted, " +
+          "sorted and joined.",
+      };
+    }
+    case "total_revenue": {
+      // The spreadsheet can't compute it at all: some price cells are lists.
+      let flatError: string | null = null;
+      let flatRevenue: number | null = null;
+      try {
+        const [row] = await sql`
+          SELECT sum(unit_price::numeric * quantity::integer)::float8 AS revenue FROM staging.flat_sales`;
+        flatRevenue = Number(row?.revenue);
+      } catch (error) {
+        flatError = error instanceof Error ? error.message : String(error);
+      }
+      // Skipping the unreadable rows gives an answer, but a wrong one.
+      const [partial] = await sql`
+        SELECT round(sum(unit_price::numeric * quantity::integer), 2)::float8 AS revenue_without_unreadable_rows,
+               count(*) FILTER (WHERE unit_price LIKE '%,%')::int              AS unreadable_rows
+        FROM staging.flat_sales
+        WHERE unit_price NOT LIKE '%,%'`;
+      const normalized = (await sql`
+        SELECT round(sum(quantity * unit_price), 2)::float8 AS revenue
+        FROM public.order_items
+        WHERE org_id = ${orgId}`) as Row[];
+      return {
+        comparison,
+        flatDesign: [
+          {
+            revenue: flatRevenue,
+            error: flatError,
+            revenue_without_unreadable_rows: Number(partial?.revenue_without_unreadable_rows ?? 0),
+          },
+        ],
+        normalizedDesign: normalized,
+        anomaly:
+          "First normal form is broken: a few price cells hold lists ('4.50, 6.00'), so summing the spreadsheet fails. " +
+          "Skipping those rows gives a number, but it silently leaves out real sales.",
+        why: "In the normalized design every price is one number on one order line, so the total includes every sale.",
+      };
+    }
+  }
+}
