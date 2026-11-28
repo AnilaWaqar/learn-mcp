@@ -295,6 +295,17 @@ After trying the tools in Claude, it showed **5 connections as `stockroom_app`**
 | "Create an order for sara.malik@example.com: 2 Desk lamps and 1 Monitor arm" | **`SO-1168`**, 2 lines, total **123.00** (2 × 32 + 1 × 59, today's list prices), checked in Neon |
 | "Create an order … 1 Flux capacitor" | refused: not a product, **nothing recorded**; Claude offered real product names instead |
 
+### ChatGPT
+
+I added the same URL in ChatGPT's developer mode (authentication: OAuth) and signed in with the **same account**, so it landed in the same company with the same data. Like Claude, it registered through **CIMD**:
+
+| App | `clientId` |
+| --- | --- |
+| Claude | `https://claude.ai/oauth/mcp-oauth-client-metadata` |
+| ChatGPT | `https://chatgpt.com/oauth/client.json` |
+
+My first try didn't reach the server: ChatGPT was still using an earlier step's connector. With a connector for the step 06 URL it worked, and "Create an order for chen.wei@example.com: 3 Notebook A5 and 1 Stapler" created **`SO-1169`**: 3 × 4.50 + 1 × 9.50 = **23.00**, the next number after Claude's `SO-1168`, checked in Neon.
+
 ### What the test run taught me: the model may see only the text
 
 Every answer was right, but reading Claude's replies closely showed three things it said it **couldn't** see:
