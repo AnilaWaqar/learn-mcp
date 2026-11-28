@@ -3,7 +3,7 @@ import { createMcpHandler } from "agents/mcp/server";
 import { AUTH_BASE_PATH, mcpResourceUrl } from "./auth-options";
 import { createAuth } from "./auth";
 import { safeErrorFields } from "./errors";
-import { tenantFromAuthInfo, toAuthInfo } from "./identity";
+import { originFromAuthInfo, tenantFromAuthInfo, toAuthInfo } from "./identity";
 import { servePage } from "./pages";
 import { createServer } from "./server";
 import { resolveTenant } from "./tenant";
@@ -11,7 +11,7 @@ import { resolveTenant } from "./tenant";
 // Created once, when the Worker starts. The handler holds no request data:
 // for every request it calls the factory to get a brand-new McpServer, built
 // for the tenant that index.ts verified (passed in as authInfo).
-const mcpHandler = createMcpHandler(({ authInfo }) => createServer(tenantFromAuthInfo(authInfo)), {
+const mcpHandler = createMcpHandler(({ authInfo }) => createServer(tenantFromAuthInfo(authInfo), originFromAuthInfo(authInfo)), {
   route: "/mcp",
   // Errors the handler catches (including a notification it couldn't deliver)
   // go to the Worker's logs instead of disappearing.
@@ -57,7 +57,7 @@ export default {
           const result = await resolveTenant(env.AUTH_DB, claims, crypto.randomUUID());
           if (!result.ok) return refusal(result.status, result.message);
           const token = (verifiedRequest.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-          return mcpHandler.fetch(verifiedRequest, { authInfo: toAuthInfo(token, claims, result.tenant) });
+          return mcpHandler.fetch(verifiedRequest, { authInfo: toAuthInfo(token, claims, result.tenant, url.origin) });
         },
         { resource: mcpResourceUrl(url.origin) },
       );

@@ -6,13 +6,14 @@ import type { TenantContext } from "./tenant";
 // factory. The MCP SDK passes AuthInfo through, and we keep the tenant in its
 // `extra` field. Who the tenant is gets worked out in src/tenant.ts.
 
-export function toAuthInfo(token: string, claims: JWTPayload, tenant: TenantContext): AuthInfo {
+export function toAuthInfo(token: string, claims: JWTPayload, tenant: TenantContext, origin: string): AuthInfo {
   return {
     token,
     clientId: tenant.clientId,
     scopes: typeof claims.scope === "string" ? claims.scope.split(" ") : [],
     expiresAt: claims.exp,
-    extra: { tenant },
+    // The Worker's own origin too: Better Auth needs it to manage members.
+    extra: { tenant, origin },
   };
 }
 
@@ -22,4 +23,10 @@ export function tenantFromAuthInfo(authInfo: AuthInfo | undefined): TenantContex
   // tenant is a bug in our own wiring, never a client mistake.
   if (!tenant) throw new Error("MCP request reached the server without a verified tenant");
   return tenant as TenantContext;
+}
+
+export function originFromAuthInfo(authInfo: AuthInfo | undefined): string {
+  const origin = authInfo?.extra?.origin;
+  if (typeof origin !== "string") throw new Error("MCP request reached the server without its origin");
+  return origin;
 }

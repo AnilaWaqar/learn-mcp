@@ -32,7 +32,7 @@ const TABLES = ["categories", "products", "customers", "orders", "order_items"] 
 
 async function removeCompany(orgId: string): Promise<void> {
   await owner().begin(async (tx) => {
-    for (const table of ["order_items", "orders", "customers", "products", "categories"]) {
+    for (const table of ["order_items", "orders", "customers", "products", "categories", "company_settings"]) {
       await tx.unsafe(`DELETE FROM public.${table} WHERE org_id = $1`, [orgId]);
     }
   });
@@ -179,6 +179,13 @@ function callsFor(other: "alice" | "bob"): [string, Record<string, unknown>][] {
     ["get_sales_summary", { group_by: "customer", limit: 50 }],
     ["create_order", { customer_email: otherCustomer, lines: [{ product: otherProduct, quantity: 1 }] }],
     ["list_company_members", {}],
+    ["list_my_companies", {}],
+    ["get_company_settings", {}],
+    ["update_company_settings", { sales_threshold: 777 }],
+    // Adding or removing someone never touches another company: an unknown
+    // address, and the other company's customer, who isn't a member here.
+    ["invite_member", { email: "nobody@nowhere.example" }],
+    ["remove_member", { email: otherCustomer }],
   ];
 }
 

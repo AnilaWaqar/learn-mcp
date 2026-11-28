@@ -37,26 +37,42 @@ async function listTools(): Promise<ListedTool[]> {
 }
 
 describe("the tools the model sees", () => {
-  it("are the six sales tools and the admin tool, and nothing else", async () => {
+  it("are the six sales tools and the six company tools, and nothing else", async () => {
     const names = (await listTools()).map((tool) => tool.name).sort();
     expect(names).toEqual([
       "answer_business_question",
       "compare_designs",
       "create_order",
       "describe_schema",
+      "get_company_settings",
       "get_sales_summary",
+      "invite_member",
       "list_company_members",
+      "list_my_companies",
       "list_orders",
+      "remove_member",
+      "update_company_settings",
     ]);
   });
 
-  it("are all read-only except create_order, each with a title and an output schema", async () => {
+  // The tools that change something, and how. Hosts use these hints to decide
+  // what to confirm with the user.
+  const WRITES: Record<string, { destructiveHint: boolean; idempotentHint: boolean }> = {
+    create_order: { destructiveHint: false, idempotentHint: false }, // twice means two orders
+    update_company_settings: { destructiveHint: false, idempotentHint: true }, // same values, same result
+    invite_member: { destructiveHint: false, idempotentHint: false }, // the second call is refused
+    remove_member: { destructiveHint: true, idempotentHint: true }, // takes someone's access away
+  };
+
+  it("are read-only unless they're one of the four writes, each with a title and an output schema", async () => {
     for (const tool of await listTools()) {
       expect(tool.annotations?.title, `${tool.name} needs an annotations.title`).toBeTruthy();
       expect(tool.outputSchema, `${tool.name} needs an outputSchema`).toBeDefined();
-      expect(tool.annotations?.destructiveHint, `${tool.name} must not be destructive`).toBe(false);
-      if (tool.name !== "create_order") {
-        expect(tool.annotations?.readOnlyHint, `${tool.name} must be read-only`).toBe(true);
+      const write = WRITES[tool.name];
+      if (write) {
+        expect(tool.annotations, tool.name).toMatchObject({ readOnlyHint: false, ...write });
+      } else {
+        expect(tool.annotations, tool.name).toMatchObject({ readOnlyHint: true, destructiveHint: false });
       }
     }
   });

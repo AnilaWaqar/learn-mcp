@@ -48,6 +48,19 @@
       "id": "f3fa272ace9d4e0eb6583871f02fef60"
     }
   ],
+  // Workers KV: a cache of each company's settings, under keys that start with
+  // the company (org:<orgId>:settings, built by tenantKey in src/tenant.ts).
+  // Neon stays the source of truth; every update deletes the cached copy.
+  // Create it with
+  //   npx wrangler kv namespace create learn-mcp-step-07-cache
+  // and paste the "id" it prints below. Locally, wrangler dev and the tests
+  // use a simulated namespace instead.
+  "kv_namespaces": [
+    {
+      "binding": "CACHE",
+      "id": "9131e170b5304ae8a56292541caedfff"
+    }
+  ],
   "observability": {
     "enabled": true
   }

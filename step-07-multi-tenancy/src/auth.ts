@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { sharedAuthOptions } from "./auth-options";
-import { firstCompanyId } from "./membership";
+import { countCompanies, firstCompanyId, isMember } from "./membership";
 
 // Better Auth is created per request, not once at module level. Its database
 // is the D1 binding on `env`, and the Workers runtime won't let one request
@@ -26,7 +26,11 @@ export function createAuth(env: Env, origin: string) {
   }
 
   const auth = betterAuth({
-    ...sharedAuthOptions(origin, (userId) => firstCompanyId(env.AUTH_DB, userId)),
+    ...sharedAuthOptions(origin, {
+      first: (userId) => firstCompanyId(env.AUTH_DB, userId),
+      count: (userId) => countCompanies(env.AUTH_DB, userId),
+      isMember: (userId, orgId) => isMember(env.AUTH_DB, userId, orgId),
+    }),
     // Better Auth talks to D1 directly when given the binding.
     database: env.AUTH_DB,
     secret,

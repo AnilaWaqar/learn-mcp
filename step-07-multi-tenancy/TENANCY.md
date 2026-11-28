@@ -55,8 +55,8 @@ Every place below must take the company from the tenant context built from the t
 | `list_orders` | Orders, paged | same | The cursor gets the company and user sealed into it, and a cursor from another company or person is refused (book 18.12, rule 4) |
 | `get_sales_summary` | Sales rows | same | Router (prompt 4) |
 | `create_order` | Inserts orders and items | same; RLS `WITH CHECK` refuses another company's `org_id` | Router (prompt 4) |
-| `list_company_members` (admin) | D1 `member` + `user` | `caller.orgId`, admin role checked per request | Unchanged; joined by `list_my_companies`, `invite_member`, `remove_member` (prompt 5) |
-| Company settings (new) | Neon `company_settings` table, KV cache | n/a | One row per company under RLS; KV key `tenantKey(ctx, "settings")` = `org:<orgId>:settings`, cleared on update. A company with no settings row is a clear error, not a shared default (book 19.11) |
+| `list_company_members` (admin) | D1 `member` + `user` | `caller.orgId`, admin role checked per request | Unchanged; joined by `list_my_companies`, `invite_member`, `remove_member` (**built in prompt 5**) |
+| Company settings (**built in prompt 5**) | Neon `company_settings` table, KV cache | n/a | One row per company under RLS; KV key `tenantKey(ctx, "settings")` = `org:<orgId>:settings`, cleared on update. A company with no settings row is a clear error, not a shared default (book 19.11) |
 | Tenant catalog (new) | D1 `tenants` table (`org_id`, tier, database binding) | n/a | **Built in prompt 4.** It lives in D1 beside Better Auth's `organization` table, not in Neon: the catalog decides which Neon database to use, so it can't live inside one of them, and it's read in the same query as the membership check, so routing costs no extra round trip. No row means the shared tier |
 | Logs (`console.error` in `errors.ts`, `index.ts`) | Error fields only | none: no company or request ID in the line | Each line gets `orgId`, `userId`, `requestId`, tool and outcome; never the token, inputs or results (book 18.12, rule 6) |
 | Resources and prompts | none in this server yet | n/a | Any added later get the same tenant context; resource URIs never carry a company the caller could change |
@@ -88,6 +88,14 @@ INSERT INTO "tenants" ("org_id", "tier", "database_binding") VALUES ('<org id>',
 ```
 
 Tests: `test/router.test.ts` checks the router, the catalog rules and, through `/mcp` with both real databases, that each company's data and new orders land only in its own database.
+
+## Company settings, members and switching (prompt 5)
+
+- **Settings** live in Neon, in `public.company_settings` (migration 0009): one row per company, with RLS forced like the business tables, in whichever database the company's tier uses. `get_company_settings` reads them through the KV cache under `org:<orgId>:settings` (built with `tenantKey`). `update_company_settings` (admin only) writes to Neon and then deletes the cached copy. A company with no row gets a clear "not set yet" error, never another company's or a shared default (book 19.11).
+- **Members:** `invite_member` and `remove_member` are admin-only. Better Auth's own invite and remove endpoints need a browser session, which an MCP call doesn't have, so the tools check the caller's role themselves and then use the organization plugin's server-side `addMember` and Better Auth's database adapter. `invite_member` adds someone who already has an account. There's no email sending yet, so it doesn't invite strangers by email: it tells the model to ask them to connect once first. `remove_member` refuses to remove yourself or the last admin. The removed person is refused on their very next request, because membership is checked on every request.
+- **Working in another company:** `list_my_companies` shows the caller's companies, without their IDs. No tool switches companies, because a token speaks for one company for its whole life. Someone in several companies sees a company picker (`/choose-company`) when they connect: Better Auth's `postLogin` step makes their choice the session's active company, and that company goes into the token. If they've since been removed from that company, sign-in falls back to the first company they still belong to.
+
+Tests: `test/company.test.ts`.
 
 ## Test results
 

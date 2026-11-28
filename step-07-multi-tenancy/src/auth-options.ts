@@ -10,9 +10,11 @@ import { fetchClientMetadataResource } from "./cimd-fetch";
 
 // Where Better Auth's endpoints live: /api/auth/sign-in/email, /api/auth/oauth2/token...
 export const AUTH_BASE_PATH = "/api/auth";
-// The two pages the OAuth flow sends the user to (served by pages.ts).
+// The pages the OAuth flow sends the user to (served by pages.ts).
 export const SIGN_IN_PAGE = "/sign-in";
 export const CONSENT_PAGE = "/consent";
+// Shown after sign-in to someone who belongs to more than one company.
+export const CHOOSE_COMPANY_PAGE = "/choose-company";
 // The access-token claim that carries the company the user connected with.
 export const ORG_CLAIM = "org_id";
 
@@ -22,10 +24,20 @@ export function mcpResourceUrl(origin: string): string {
   return `${origin}/mcp`;
 }
 
-// Finds the company a user belongs to (auth.ts passes a D1 lookup).
-export type FindCompany = (userId: string) => Promise<string | null>;
+// The company lookups sign-in needs (auth.ts passes D1 versions).
+export interface CompanyLookup {
+  first(userId: string): Promise<string | null>; // the company they joined first
+  count(userId: string): Promise<number>; // how many companies they belong to
+  isMember(userId: string, orgId: string): Promise<boolean>;
+}
 
-export function sharedAuthOptions(origin: string, findCompany: FindCompany = async () => null) {
+const NO_COMPANIES: CompanyLookup = {
+  first: async () => null,
+  count: async () => 0,
+  isMember: async () => false,
+};
+
+export function sharedAuthOptions(origin: string, companies: CompanyLookup = NO_COMPANIES) {
   return {
     baseURL: origin,
     basePath: AUTH_BASE_PATH,
@@ -78,19 +90,27 @@ export function sharedAuthOptions(origin: string, findCompany: FindCompany = asy
         allowUnauthenticatedClientRegistration: true,
         clientRegistrationDefaultApplicationType: "infer",
 
-        // The company goes into the token at sign-in. postLogin is where an app
-        // would show a "pick a company" page; every user has exactly one
-        // company in this step, so it never redirects. The company is the
-        // session's active one (set in auth.ts) or, for a brand-new account,
-        // the personal company just created for it: Better Auth creates the
-        // first session before the user's after-create hook runs, so that
-        // session has no active company yet.
+        // The company goes into the token at sign-in, and stays there for the
+        // token's whole life. Someone in one company goes straight on to the
+        // consent page. Someone in several is first sent to the company picker
+        // (CHOOSE_COMPANY_PAGE), which makes their choice the session's active
+        // company and comes back through /oauth2/continue. To work in another
+        // company later, they reconnect and choose again: no tool switches it.
         postLogin: {
-          page: SIGN_IN_PAGE,
-          shouldRedirect: () => false,
+          page: CHOOSE_COMPANY_PAGE,
+          shouldRedirect: async ({ user, isContinuation }) =>
+            !isContinuation && (await companies.count(user.id)) > 1,
           consentReferenceId: async ({ session, user }) => {
+            // The session's active company, if the user still belongs to it
+            // (they may have been removed since they chose it); otherwise the
+            // company they joined first. A brand-new account has no active
+            // company yet: Better Auth creates its first session before the
+            // personal company exists.
             const active = session.activeOrganizationId;
-            const orgId = typeof active === "string" && active !== "" ? active : await findCompany(user.id);
+            const orgId =
+              typeof active === "string" && active !== "" && (await companies.isMember(user.id, active))
+                ? active
+                : await companies.first(user.id);
             // Failing here stops the sign-in, so no token is ever issued without a company.
             if (!orgId) throw new Error("The signed-in user has no company");
             return orgId;

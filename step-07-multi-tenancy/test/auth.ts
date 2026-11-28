@@ -190,3 +190,100 @@ export function decodeJwt(token: string): Record<string, unknown> {
   const padded = payload.replace(/-/g, "+").replace(/_/g, "/");
   return JSON.parse(atob(padded)) as Record<string, unknown>;
 }
+
+// Connects an EXISTING user again, the way someone reconnects the server
+// after being added to another company: sign in (not sign up), and, if they
+// belong to more than one company, pick one on /choose-company. Returns the
+// token and the pages the flow passed through, so tests can check the picker
+// appeared. `choose` is the company to pick when the picker appears.
+export async function reconnectUser(
+  email: string,
+  choose?: string,
+  fetchWorker = runtimeWorker,
+): Promise<ConnectedUser & { pages: string[] }> {
+  const ip = randomIp();
+  const clientId = await registerClient(fetchWorker, ip);
+  const pages: string[] = [];
+
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const authorize = new URLSearchParams({
+    response_type: "code",
+    client_id: clientId,
+    redirect_uri: REDIRECT_URI,
+    scope: "openid profile email offline_access",
+    state: "test-state",
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    resource: RESOURCE,
+  });
+  const toSignIn = await send(`/api/auth/oauth2/authorize?${authorize}`, { ip }, fetchWorker);
+  const signInUrl = new URL(toSignIn.headers.get("Location") ?? "", ORIGIN);
+  pages.push(signInUrl.pathname);
+
+  const signIn = await send("/api/auth/sign-in/email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password: "correct horse battery", oauth_query: signInUrl.search.slice(1) }),
+    ip,
+  }, fetchWorker);
+  const cookie = sessionCookie(signIn);
+  let next = new URL((await json<{ url: string }>(signIn, "Sign-in")).url, ORIGIN);
+  pages.push(next.pathname);
+
+  if (next.pathname === "/choose-company") {
+    if (!choose) throw new Error("The company picker appeared, but the test didn't say which company to choose");
+    // What the picker page's script does: make the choice active, then continue.
+    await json(
+      await send("/api/auth/organization/set-active", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ organizationId: choose }),
+        ip,
+      }, fetchWorker),
+      "Choosing a company",
+    );
+    const continued = await json<{ url: string }>(
+      await send("/api/auth/oauth2/continue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ postLogin: true, oauth_query: next.search.slice(1) }),
+        ip,
+      }, fetchWorker),
+      "Continuing after the picker",
+    );
+    next = new URL(continued.url, ORIGIN);
+    pages.push(next.pathname);
+  }
+  if (next.pathname !== "/consent") throw new Error(`Expected /consent, got ${next.href}`);
+
+  const toApp = await json<{ url: string }>(
+    await send("/api/auth/oauth2/consent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ accept: true, oauth_query: next.search.slice(1) }),
+      ip,
+    }, fetchWorker),
+    "Consent",
+  );
+  const code = new URL(toApp.url).searchParams.get("code");
+  if (!code) throw new Error(`No authorization code in ${toApp.url}`);
+  const tokens = await json<{ access_token: string }>(
+    await send("/api/auth/oauth2/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT_URI,
+        client_id: clientId,
+        code_verifier: verifier,
+        resource: RESOURCE,
+      }),
+      ip,
+    }, fetchWorker),
+    "Token exchange",
+  );
+  const claims = decodeJwt(tokens.access_token);
+  return { token: tokens.access_token, userId: String(claims.sub), orgId: String(claims.org_id), clientId, pages };
+}

@@ -7,6 +7,9 @@
 //   2. The user signs in or creates an account. The page posts the details
 //      with that signed query (oauth_query), and Better Auth answers with the
 //      next URL: usually /consent.
+//   2b. Someone who belongs to more than one company is sent to
+//      /choose-company first. Their choice becomes the session's active
+//      company, which goes into the token, and the flow continues to consent.
 //   3. The user allows or denies access. Better Auth answers with the app's
 //      redirect URL, carrying the authorization code, and the app swaps the
 //      code for an access token.
@@ -15,7 +18,7 @@
 // served as its own file, which lets the pages use a strict content security
 // policy (no inline scripts at all).
 
-import { AUTH_BASE_PATH, CONSENT_PAGE, SIGN_IN_PAGE } from "./auth-options";
+import { AUTH_BASE_PATH, CHOOSE_COMPANY_PAGE, CONSENT_PAGE, SIGN_IN_PAGE } from "./auth-options";
 
 export const PAGES_SCRIPT = "/auth-pages.js";
 
@@ -79,6 +82,21 @@ export function signInPage(): Response {
     <button type="submit" id="submit">Sign in</button>
   </form>
   <p><button type="button" class="secondary" id="toggle">New here? Create an account</button></p>
+</main>`,
+  );
+}
+
+export function chooseCompanyPage(): Response {
+  return page(
+    "Choose a company",
+    `<main data-page="choose-company">
+  <h1>Which company do you want to work in?</h1>
+  <p>You belong to more than one company. The app will see only the one you choose. To switch later, disconnect and connect again.</p>
+  <form id="form">
+    <fieldset id="companies"><legend>Your companies</legend></fieldset>
+    <p class="error" id="error" role="alert"></p>
+    <button type="submit">Continue</button>
+  </form>
 </main>`,
   );
 }
@@ -195,8 +213,48 @@ async function consent() {
   }
 }
 
+async function chooseCompany() {
+  const form = document.getElementById("form");
+  const list = document.getElementById("companies");
+  try {
+    const [companies, session] = await Promise.all([
+      fetch(AUTH + "/organization/list", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : [])),
+      fetch(AUTH + "/get-session", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)),
+    ]);
+    const active = session && session.session ? session.session.activeOrganizationId : null;
+    for (const company of companies) {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "company";
+      input.value = company.id;
+      input.required = true;
+      input.checked = company.id === active;
+      input.style.width = "auto";
+      label.append(input, " " + company.name);
+      list.append(label);
+    }
+  } catch {
+    showError("Couldn't load your companies. Reload the page to try again.");
+  }
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    showError("");
+    const chosen = form.querySelector("input[name=company]:checked");
+    if (!chosen) return showError("Choose a company.");
+    try {
+      // Better Auth checks the user belongs to it before making it active.
+      await post("/organization/set-active", { organizationId: chosen.value });
+      go(await post("/oauth2/continue", { postLogin: true }));
+    } catch (error) {
+      showError(error.message);
+    }
+  });
+}
+
 const current = document.querySelector("main")?.dataset.page;
 if (current === "sign-in") signIn();
+if (current === "choose-company") chooseCompany();
 if (current === "consent") consent();
 `;
 
@@ -209,6 +267,7 @@ export function pagesScript(): Response {
 // Which page, if any, this path is.
 export function servePage(pathname: string): Response | null {
   if (pathname === SIGN_IN_PAGE) return signInPage();
+  if (pathname === CHOOSE_COMPANY_PAGE) return chooseCompanyPage();
   if (pathname === CONSENT_PAGE) return consentPage();
   if (pathname === PAGES_SCRIPT) return pagesScript();
   return null;

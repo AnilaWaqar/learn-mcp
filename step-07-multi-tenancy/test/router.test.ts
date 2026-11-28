@@ -71,7 +71,7 @@ describe("the tenant catalog", () => {
 });
 
 // Through the real Worker and both real databases on step-07-dev.
-const TABLES = ["order_items", "orders", "customers", "products", "categories"];
+const TABLES = ["order_items", "orders", "customers", "products", "categories", "company_settings"];
 
 async function removeCompany(sql: postgres.Sql, orgId: string): Promise<void> {
   await sql.begin(async (tx) => {

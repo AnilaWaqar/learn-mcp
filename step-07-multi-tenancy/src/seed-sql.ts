@@ -51,4 +51,12 @@ export const SEED_STEPS: readonly (readonly [label: string, sql: string])[] = [
      WHERE oi.org_id = $2
      ON CONFLICT (org_id, order_id, product_id) DO NOTHING`,
   ],
+  [
+    "settings",
+    `INSERT INTO public.company_settings (org_id, currency, fiscal_year_start_month, sales_threshold, updated_by)
+     SELECT $1, currency, fiscal_year_start_month, sales_threshold, 'seed'
+     FROM public.company_settings
+     WHERE org_id = $2
+     ON CONFLICT (org_id) DO NOTHING`,
+  ],
 ];

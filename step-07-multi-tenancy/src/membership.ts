@@ -87,3 +87,83 @@ export async function listMembers(db: D1Database, orgId: string): Promise<Compan
     joinedAt: toIsoDate(row.joinedAt),
   }));
 }
+
+// ---------------------------------------------------------------------------
+// The user's companies, for list_my_companies and the company picker that
+// appears at sign-in when someone belongs to more than one.
+
+export interface MyCompany {
+  orgId: string; // used by the server only; tools never show or accept it
+  name: string;
+  role: Role;
+}
+
+export async function listMyCompanies(db: D1Database, userId: string): Promise<MyCompany[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT o."id" AS orgId, o."name" AS name, m."role" AS role
+         FROM "member" m JOIN "organization" o ON o."id" = m."organizationId"
+        WHERE m."userId" = ?1
+        ORDER BY m."createdAt"
+        LIMIT ?2`,
+    )
+    .bind(userId, MEMBER_LIST_LIMIT)
+    .all<{ orgId: string; name: string; role: string }>();
+  return results.map((row) => ({ orgId: row.orgId, name: row.name, role: toRole(row.role) }));
+}
+
+export async function isMember(db: D1Database, userId: string, orgId: string): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT 1 AS one FROM "member" WHERE "userId" = ?1 AND "organizationId" = ?2 LIMIT 1`)
+    .bind(userId, orgId)
+    .first();
+  return row !== null;
+}
+
+export async function countCompanies(db: D1Database, userId: string): Promise<number> {
+  const row = await db
+    .prepare(`SELECT count(*) AS n FROM "member" WHERE "userId" = ?1`)
+    .bind(userId)
+    .first<{ n: number }>();
+  return Number(row?.n ?? 0);
+}
+
+// ---------------------------------------------------------------------------
+// For invite_member and remove_member.
+
+// A user account by email (emails are stored lower-case by Better Auth).
+export async function findUserIdByEmail(db: D1Database, email: string): Promise<string | null> {
+  const row = await db
+    .prepare(`SELECT "id" FROM "user" WHERE lower("email") = lower(?1) LIMIT 1`)
+    .bind(email)
+    .first<{ id: string }>();
+  return row?.id ?? null;
+}
+
+export interface CompanyMembership {
+  memberId: string;
+  userId: string;
+  role: Role;
+}
+
+// Someone's membership of ONE company, by their email.
+export async function findMemberByEmail(db: D1Database, orgId: string, email: string): Promise<CompanyMembership | null> {
+  const row = await db
+    .prepare(
+      `SELECT m."id" AS memberId, m."userId" AS userId, m."role" AS role
+         FROM "member" m JOIN "user" u ON u."id" = m."userId"
+        WHERE m."organizationId" = ?1 AND lower(u."email") = lower(?2)
+        LIMIT 1`,
+    )
+    .bind(orgId, email)
+    .first<{ memberId: string; userId: string; role: string }>();
+  return row ? { memberId: row.memberId, userId: row.userId, role: toRole(row.role) } : null;
+}
+
+export async function countAdmins(db: D1Database, orgId: string): Promise<number> {
+  const { results } = await db
+    .prepare(`SELECT "role" FROM "member" WHERE "organizationId" = ?1`)
+    .bind(orgId)
+    .all<{ role: string }>();
+  return results.filter((row) => toRole(row.role) === "admin").length;
+}

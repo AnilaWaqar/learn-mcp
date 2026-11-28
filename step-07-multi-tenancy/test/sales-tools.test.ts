@@ -20,6 +20,7 @@ async function removeCompany(orgId: string): Promise<void> {
     await tx`DELETE FROM public.customers   WHERE org_id = ${orgId}`;
     await tx`DELETE FROM public.products    WHERE org_id = ${orgId}`;
     await tx`DELETE FROM public.categories  WHERE org_id = ${orgId}`;
+    await tx`DELETE FROM public.company_settings WHERE org_id = ${orgId}`;
   });
 }
 
