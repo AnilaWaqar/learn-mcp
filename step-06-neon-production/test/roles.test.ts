@@ -41,6 +41,8 @@ describe("the admin-only tool", () => {
     expect(reply.result?.isError).toBeUndefined();
     const { members } = reply.result?.structuredContent as { members: { name: string; role: string }[] };
     expect(members).toEqual([expect.objectContaining({ name: "Alice", role: "admin" })]);
+    // The join date is in the text too, which may be all the model sees.
+    expect((reply.result?.content as { text: string }[])[0]!.text).toMatch(/Alice <.+> \(admin\), joined \d{4}-\d{2}-\d{2}/);
   });
 
   it("refuses a member with a clear 403, and checks the role on every request", async () => {

@@ -2,7 +2,7 @@
 
 The step 05 sales server, made ready for real clients: Hyperdrive in front of Neon, a least-privilege database role, paged and transactional tools, and row-level security.
 
-*(This file grows as the step is built. Done so far: README prompts 1 to 6.)*
+*(README prompts 1 to 7 are done: built, deployed and tested.)*
 
 ## Branches
 
@@ -238,6 +238,81 @@ Each is added on purpose inside a test, must be caught, and is removed again:
 
 **Why bug 2 isn't "a policy without `WITH CHECK`"**, as the README phrases it: in Postgres, a `FOR ALL` policy with no `WITH CHECK` **reuses its `USING` expression** for writes, so leaving it out doesn't open a hole. The real-world mistake is a check that allows everything, `WITH CHECK (true)`, so that's the one planted.
 
+## Deploy and test
+
+The live server is `https://learn-mcp-step-06.anilawaqar101.workers.dev/mcp`. From `step-06-neon-production/`:
+
+```powershell
+node --env-file=.dev.vars.step-06 scripts/migrate.ts
+```
+
+(This applied `0008`, row-level security, to the `step-06` production branch; `0007` and the role password were already there from prompt 3.)
+
+```powershell
+npx wrangler d1 create learn-mcp-step-06-auth
+```
+
+```powershell
+npm.cmd run auth:migrate:remote
+```
+
+```powershell
+npx wrangler deploy --secrets-file <a JSON file with BETTER_AUTH_SECRET>
+```
+
+**The secret went up with the deploy this time.** In step 05 I deployed first and set the secret afterwards, and for a few seconds the new Worker ran without it and answered 500. `wrangler deploy --secrets-file` uploads the secret as part of the same version, so there was no gap: the first five checks after the deploy were all correct (401 with the sign-in pointer, both discovery documents 200). The temporary secrets file lived outside the repo and was deleted straight after.
+
+The deploy lists three bindings: `AUTH_DB` (D1), `HYPERDRIVE` (the config with caching off) and `BETTER_AUTH_SECRET` (stored as `secret_text`). There's no `DATABASE_URL` any more: Hyperdrive holds the connection string.
+
+### Connecting
+
+Step 06 has its own sign-in database, so it needs a new account. My first try didn't reach the server at all: the logs (`npx wrangler tail`) showed no requests, because the connector I was using still pointed at an earlier step. Adding a connector with the step 06 URL fixed it; Claude detected "Sign in now" and CIMD, and after sign-up and consent it called `/mcp` straight away. Then I loaded the sample data into my new company on `step-06`:
+
+```powershell
+node --env-file=.dev.vars.step-06 scripts/seed.ts <my company id>
+```
+
+### How to confirm the requests go through Hyperdrive
+
+Ask Neon who is connected to the `step-06` branch, as the owner:
+
+```sql
+SELECT usename AS role, count(*) AS connections
+FROM pg_stat_activity
+WHERE datname = current_database()
+GROUP BY usename;
+```
+
+After trying the tools in Claude, it showed **5 connections as `stockroom_app`**. Only Hyperdrive logs in as that role on `step-06` (its password is inside the Hyperdrive config), and the Worker has no other way to reach Neon. Those 5 are Hyperdrive's pool: connections it keeps open and lends to each request. Before any tool had run, there were none: listing the tools doesn't touch the database. The Cloudflare dashboard (Hyperdrive → `learn-mcp-step-06`) also shows the queries and connections.
+
+### What I tried in Claude
+
+| Prompt | Result |
+| --- | --- |
+| Recent orders, then the next page | `list_orders` paged with its cursor |
+| Sara's orders from 2025; orders with the laptop sleeve | the filters |
+| Summary by month with the year's total; top products; top customers | `get_sales_summary` |
+| "Create an order for sara.malik@example.com: 2 Desk lamps and 1 Monitor arm" | **`SO-1168`**, 2 lines, total **123.00** (2 × 32 + 1 × 59, today's list prices), checked in Neon |
+| "Create an order … 1 Flux capacitor" | refused: not a product, **nothing recorded**; Claude offered real product names instead |
+
+### What the test run taught me: the model may see only the text
+
+Every answer was right, but reading Claude's replies closely showed three things it said it **couldn't** see:
+
+| Claude said | Why |
+| --- | --- |
+| "The previous result didn't include the cursor value, so I'll get the next page by date" | `list_orders` put `nextCursor` only in `structuredContent`; its text said "call again with nextCursor" without the value. Claude's date-based workaround happened to give a correct page, but it skipped the cursor's protection against orders arriving between pages. |
+| "The schema description didn't list any unique or check constraints … nothing stops two customers from having the same email" | **Wrong**: `UNIQUE (org_id, email)` exists. `describe_schema` sent the constraints only in `structuredContent`. |
+| "The tool didn't return a join date" | `list_company_members` had `joinedAt` only in `structuredContent`. |
+
+So Claude relied on each tool's **text** content. The lesson: **anything the model needs must be in the text**, not only in the structured data, which may be meant for the app rather than shown to the model. The fix:
+
+- `list_orders`' text now ends with the cursor's value: `… call list_orders again with the same filters and cursor: "eyJ…"`.
+- `describe_schema`'s text lists every column with its type and `NOT NULL`, and every primary key, foreign key, `UNIQUE` and `CHECK`.
+- `list_company_members`' text includes each member's join date.
+
+New tests read **only the text**, as Claude did: following the cursor from the text pages through all 167 orders in 4 pages; the schema text contains `UNIQUE (org_id, email)` and `CHECK ((quantity > 0))`; the member list's text has a join date.
+
 ## Run and test
 
 ```powershell
@@ -248,4 +323,4 @@ npm.cmd test
 npm.cmd run typecheck
 ```
 
-`npm.cmd test` runs 96 tests (including the data matrix), all passing on repeated runs. The database tests use `.dev.vars` and are skipped without it. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.
+`npm.cmd test` runs 98 tests (including the data matrix), all passing on repeated runs. The database tests use `.dev.vars` and are skipped without it. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.

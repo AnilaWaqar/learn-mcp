@@ -46,7 +46,10 @@ export function registerCompanyTools(server: McpServer, db: D1Database, caller: 
       }
       return withDatabase("list_company_members", "Try again in a moment.", async () => {
         const members = await listMembers(db, caller.orgId);
-        const lines = members.map((member) => `- ${member.name} <${member.email}> (${member.role})`);
+        // The join date goes in the text too: the model may see only the text.
+        const lines = members.map(
+          (member) => `- ${member.name} <${member.email}> (${member.role}), joined ${member.joinedAt.slice(0, 10)}`,
+        );
         return {
           content: [{ type: "text" as const, text: `${members.length} member(s):\n${lines.join("\n")}` }],
           structuredContent: { members },

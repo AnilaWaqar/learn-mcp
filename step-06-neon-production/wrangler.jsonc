@@ -17,7 +17,7 @@
     {
       "binding": "AUTH_DB",
       "database_name": "learn-mcp-step-06-auth",
-      "database_id": "REPLACE_WITH_YOUR_STEP_06_D1_DATABASE_ID",
+      "database_id": "9cb6b20d-2f9b-4c90-a6b9-dbf283238e0c",
       "migrations_dir": "auth-migrations"
     }
   ],

@@ -71,6 +71,16 @@ describe.skipIf(!hasDatabase)("describe_schema", () => {
     }
   });
 
+  it("puts the types and every constraint in its TEXT, which may be all the model sees", async () => {
+    const reply = await call(alice, "describe_schema", {});
+    const text = (reply.result?.content as { text: string }[])[0]!.text;
+    expect(text).toContain("UNIQUE (org_id, email)");
+    expect(text).toContain("UNIQUE (org_id, name)");
+    expect(text).toContain("CHECK ((quantity > 0))");
+    expect(text).toContain("quantity integer NOT NULL");
+    expect(text).toContain("FOREIGN KEY (org_id, customer_id) REFERENCES customers(org_id, customer_id)");
+  });
+
   it("can describe one table", async () => {
     const { tables } = structured<{ tables: { name: string; columns: { name: string }[] }[] }>(
       await call(alice, "describe_schema", { table: "order_items" }),
@@ -204,6 +214,23 @@ describe.skipIf(!hasDatabase)("tenant isolation", () => {
 type Page = { orders: Record<string, string | number>[]; nextCursor: string | null };
 
 describe.skipIf(!hasDatabase)("list_orders", () => {
+  it("lets a model that reads only the TEXT page through every order with the cursor", async () => {
+    // What Claude did in testing: it saw only the text, not structuredContent.
+    // So the cursor must be in the text, and following it must reach every order.
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      const reply = await call(alice, "list_orders", { limit: 50, ...(cursor && { cursor }) });
+      const text = (reply.result?.content as { text: string }[])[0]!.text;
+      for (const match of text.matchAll(/^- (SO-\d+) on /gm)) seen.add(match[1]!);
+      cursor = text.match(/cursor: "([A-Za-z0-9_-]+)"/)?.[1];
+      pages++;
+    } while (cursor && pages < 10);
+    expect(pages).toBe(4);
+    expect(seen.size).toBe(167);
+  });
+
   it("pages through every order exactly once, newest first", async () => {
     const seen: string[] = [];
     const dates: string[] = [];

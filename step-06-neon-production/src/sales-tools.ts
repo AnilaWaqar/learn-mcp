@@ -103,11 +103,19 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
     async ({ table }) =>
       withDatabase("describe_schema", "Try again in a moment.", async () => {
         const tables = await inTenant((tx) => describeSchema(tx, caller.orgId, table));
-        const lines = tables.map(
-          (t) =>
-            `${t.name} (${t.rowsInYourCompany} rows in your company): ${t.description}\n` +
-            `  columns: ${t.columns.map((c) => c.name).join(", ")}\n` +
-            `  ${t.primaryKey}${t.foreignKeys.length ? `; ${t.foreignKeys.join("; ")}` : ""}`,
+        // Everything the model needs goes in the text, not only in
+        // structuredContent: some clients (Claude among them) may show the
+        // model only the text. Without the UNIQUE and CHECK lines here, Claude
+        // once concluded that nothing stopped two customers sharing an email.
+        const lines = tables.map((t) =>
+          [
+            `${t.name} (${t.rowsInYourCompany} rows in your company): ${t.description}`,
+            `  columns: ${t.columns.map((c) => `${c.name} ${c.type}${c.required ? " NOT NULL" : ""}`).join(", ")}`,
+            `  ${t.primaryKey}`,
+            ...t.foreignKeys.map((fk) => `  ${fk}`),
+            ...t.unique.map((u) => `  ${u}`),
+            ...t.checks.map((c) => `  ${c}`),
+          ].join("\n"),
         );
         return {
           content: [{ type: "text" as const, text: lines.join("\n") }],
@@ -288,7 +296,14 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
             page.orders
               .map((o) => `- ${o.order_id} on ${o.order_date}: ${o.customer}, ${o.lines} line(s), total ${o.total}`)
               .join("\n");
-          if (page.nextCursor) text += "\nMore orders exist: call list_orders again with nextCursor.";
+          // The cursor's VALUE goes in the text too: clients such as Claude
+          // may show the model only the text, not structuredContent, and a
+          // model that can't see the cursor can't ask for the next page.
+          if (page.nextCursor) {
+            text +=
+              "\nMore orders exist. For the next page, call list_orders again with the same filters and " +
+              `cursor: "${page.nextCursor}"`;
+          }
         } else if (cursor) {
           text = "No more orders after this cursor.";
         } else if (filtered) {
