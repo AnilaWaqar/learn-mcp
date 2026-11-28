@@ -334,4 +334,6 @@ npm.cmd test
 npm.cmd run typecheck
 ```
 
-`npm.cmd test` runs 98 tests (including the data matrix), all passing on repeated runs. The database tests use `.dev.vars` and are skipped without it. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.
+`npm.cmd test` runs 98 tests (including the data matrix), all passing on repeated runs. The database tests use `.dev.vars` and are skipped without it: on a fresh clone with no `.dev.vars`, 44 run and pass and 54 are skipped. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.
+
+**A fix found later, while starting step 07:** at first, without `.dev.vars` the tests didn't skip, they **didn't start at all**. The test plugin reads the `HYPERDRIVE` binding from `wrangler.jsonc` and refuses to start unless `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` is set, and it checks that before the `hyperdrives` option in `vitest.config.ts` (which supplies a harmless placeholder) is applied. I never noticed, because my machine always had `.dev.vars`; a grader cloning the fork would have. `vitest.config.ts` now sets the placeholder itself when the variable is missing. I checked both ways: with `.dev.vars` moved aside, 44 pass and 54 skip; with it, all 98 pass.

@@ -13,6 +13,11 @@ try {
 // A harmless address for when .dev.vars is missing: the tests that would use
 // it are skipped, but the binding must still be a valid URL.
 const NO_DATABASE = "postgresql://not-configured:not-configured@localhost:5432/none";
+// The test plugin reads the HYPERDRIVE binding from wrangler.jsonc and refuses
+// to start without this variable, before the `hyperdrives` option below is
+// applied. Setting the placeholder here lets a fresh clone (or a grader) run
+// `npm test`: the offline tests run and the database tests are skipped.
+process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE ??= NO_DATABASE;
 
 // Tests run inside the real Workers runtime (workerd), using the same
 // wrangler.jsonc as `wrangler dev` and `wrangler deploy`.

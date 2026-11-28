@@ -1,0 +1,58 @@
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+// The database tests talk to your Neon step-07-dev branch, using the strings
+// in .dev.vars. Without them (a fresh clone, or CI without the secrets) those
+// tests are skipped and everything else still runs offline.
+try {
+  process.loadEnvFile(".dev.vars");
+} catch {
+  // No .dev.vars: that's fine.
+}
+
+// A harmless address for when .dev.vars is missing: the tests that would use
+// it are skipped, but the binding must still be a valid URL.
+const NO_DATABASE = "postgresql://not-configured:not-configured@localhost:5432/none";
+// The test plugin reads the HYPERDRIVE binding from wrangler.jsonc and refuses
+// to start without this variable, before the `hyperdrives` option below is
+// applied. Setting the placeholder here lets a fresh clone (or a grader) run
+// `npm test`: the offline tests run and the database tests are skipped.
+process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE ??= NO_DATABASE;
+
+// Tests run inside the real Workers runtime (workerd), using the same
+// wrangler.jsonc as `wrangler dev` and `wrangler deploy`.
+export default defineConfig({
+  plugins: [
+    cloudflareTest(async () => ({
+      wrangler: { configPath: "./wrangler.jsonc" },
+      miniflare: {
+        // The Worker's HYPERDRIVE binding connects here in tests: the
+        // stockroom_app role on step-07-dev, exactly the role production uses,
+        // so the tests see what the deployed server sees.
+        hyperdrives: {
+          HYPERDRIVE: process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE ?? NO_DATABASE,
+        },
+        bindings: {
+          // A test-only secret, so the auth tests never depend on .dev.vars.
+          BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters-long",
+          // The owner role, for test setup the Worker's role isn't allowed to
+          // do (seeding a test company) and for reading the staging tables.
+          // Only tests get it; the Worker never does.
+          TEST_OWNER_DATABASE_URL: process.env.DATABASE_URL ?? "",
+          // The D1 schema, read here in Node and applied in test/setup.ts.
+          TEST_MIGRATIONS: await readD1Migrations("./auth-migrations"),
+        },
+      },
+    })),
+  ],
+  test: {
+    setupFiles: ["./test/setup.ts"],
+    // The first request in each test file loads the MCP SDK, the agents
+    // package and Better Auth into workerd, which can take more than vitest's
+    // default 5 seconds.
+    testTimeout: 30_000,
+    // beforeAll hooks sign users up through the full OAuth flow. With every
+    // test file running at once that can pass vitest's 10-second hook default.
+    hookTimeout: 30_000,
+  },
+});

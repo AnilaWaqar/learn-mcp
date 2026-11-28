@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-07",
+  "main": "src/index.ts",
+  // The day this step was created. From 2026-08-04 on, Node.js compatibility
+  // (which the MCP SDK, the agents package and Better Auth need) is on by
+  // default, so there's no nodejs_compat flag any more.
+  "compatibility_date": "2026-11-28",
+  // D1 holds the auth data only: users, sessions, companies, members, OAuth
+  // clients and the token-signing keys. Each step has its own, so an earlier
+  // step's sign-ins stay as they were while it's graded. Create it with
+  //   npx wrangler d1 create learn-mcp-step-07-auth
+  // and paste the "database_id" it prints below. Apply the schema with
+  //   npm run auth:migrate:remote
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-07-auth",
+      "database_id": "REPLACE_WITH_YOUR_STEP_07_D1_DATABASE_ID",
+      "migrations_dir": "auth-migrations"
+    }
+  ],
+  // Hyperdrive: Cloudflare's connection pool in front of Neon. It connects to
+  // the step-07 branch's direct (not -pooler) host as stockroom_app, the
+  // least-privilege role, with query caching OFF (see NOTES.md for why).
+  // Create it with
+  //   npx wrangler hyperdrive create learn-mcp-step-07 --caching-disabled \
+  //     --connection-string="postgresql://stockroom_app:<password>@<direct host>/neondb?sslmode=require"
+  // and paste the "id" it prints below. The id isn't a secret; the connection
+  // string, password included, stays inside Hyperdrive.
+  // Locally (wrangler dev and the tests) the binding connects to
+  // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE from .dev.vars instead.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "b1484c9c88894b0a82a7f36c5dc5c93e"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
