@@ -1,7 +1,5 @@
 # Step 12: Background Work with Queues
 
-> 🚧 **Under development.** This step is being written. The plan below shows what it will cover, and the code and instructions are coming soon.
-
 Some work is too big or too slow for one tool call but splits into many small, independent pieces: importing thousands of orders, sending notifications, recalculating summaries. Your MCP server hands that work to Cloudflare Queues. A tool puts messages on a queue and answers straight away, and the same Worker that serves `/mcp` consumes the messages in batches in the background, with retries and a dead-letter queue for messages that keep failing.
 
 > 🏬 **Stockroom's ask:** New customers arrive with years of orders in a CSV file. Stockroom wants imports that run in the background, retry what fails and report bad rows, while the chat keeps answering.
@@ -12,8 +10,8 @@ This bootcamp is the hands-on companion to [The AI Agent Factory](https://agentf
 
 > **Note:** The book doesn't cover Cloudflare Queues yet. The lessons below give the ideas this step relies on: work that is safe to repeat, and errors that say what to do next. Use the [Queues docs](https://developers.cloudflare.com/queues/) for the feature itself.
 
-- [17.4 Stateless servers](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/). Why background work can't live in the Worker's memory.
-- [17.3 Errors that say what to do next](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/errors-that-say-what-to-do-next/). Reporting rows that failed so the model and the user can fix them.
+- [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/). Why background work can't live in the Worker's memory.
+- [17.3 What should a tool say when it fails?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/errors-that-say-what-to-do-next/). Reporting rows that failed so the model and the user can fix them.
 - [19.17 What if the database is slow or asleep?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/a-database-behind-a-stateless-server/). Writing to Neon from many short-lived consumers.
 - [19.6 How do you change tables that are in use?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/changing-the-tables-safely/). Applying each change once, which is the same idea as an idempotent consumer.
 - [14.8 Async and await](https://agentfactory.panaversity.org/building-ai-workers/structuring-programs/async-and-await/). Work that finishes after the reply.
@@ -33,6 +31,8 @@ Clients often arrive with data to load: a spreadsheet of last year's orders, a p
 - **Why an MCP server uses it.** A tool call should answer in seconds, but some work (importing thousands of rows, sending notifications) takes much longer. A queue lets the tool answer at once and do the work in the background, at a pace the database can handle.
 - **What it solves.** Timeouts and half-finished imports, lost work when something fails, and bursts that overwhelm Neon.
 - **Alternatives.** `ctx.waitUntil` for short follow-up work (no retries, limited time), Workflows when the job has ordered steps (step 13), or external queues such as Amazon SQS.
+
+**In the Agent Factory Stack.** Queues are one of the Cloudflare services the stack adds only when a step needs them. See [Cloudflare services, one at a time](../docs/agent-factory-stack.md#cloudflare-services-one-at-a-time) in the stack guide.
 
 ## What you will learn
 
@@ -57,7 +57,7 @@ A `bulk_import_orders` tool that accepts CSV data, validates its header, splits 
 - **Retries and dead-letter queue**: Failed messages are retried, then moved aside for inspection instead of being lost.
 - **Queue or Workflow**: Queues suit many independent pieces of work. A Workflow (step 13) suits one job with ordered steps, waits and a status to check.
 
-## Planned outline
+## Outline
 
 1. Work that doesn't fit in a tool call
 2. Queues in one picture
@@ -75,9 +75,9 @@ A `bulk_import_orders` tool that accepts CSV data, validates its header, splits 
 
 ## Build it with Claude Code
 
-Every step is built with **Claude in a thread of your bootcamp's Claude project**, working on your local clone (see [How we work](../README.md#how-we-work-local-first-human-in-the-loop)). Follow the instructions in order and paste each prompt into the thread. Read what Claude proposes before you approve it, because understanding the code is the point. Claude never commits or pushes: you review the changes, then commit and push them in GitHub Desktop. The prompts use Anthropic's `build-mcp-server` and `build-mcp-app` skills (see [Built-in skills](../README.md#built-in-skills)).
+> 🧭 **Work with the [Panaversity AI Method](../docs/panaversity-ai-method.md).** Read Stockroom's ask and the submission checklist first, paste the prompts below as your brief, then improve, check and commit with the [end-of-step prompt](../docs/panaversity-ai-method.md#a-prompt-for-the-end-of-each-step).
 
-> These prompts are a draft and will be refined as the step is developed.
+Every step is built with **Claude in a thread of your bootcamp's Claude project**, working on your local clone (see [How we work](../README.md#how-we-work-local-first-human-in-the-loop)). Follow the instructions in order and paste each prompt into the thread. Read what Claude proposes before you approve it, because understanding the code is the point. Claude never commits or pushes: you review the changes, then commit and push them in GitHub Desktop. The prompts use Anthropic's `build-mcp-server` and `build-mcp-app` skills (see [Built-in skills](../README.md#built-in-skills)).
 
 **1. Start a new thread for this step in your bootcamp's Claude project, then copy your step 11 code into `step-12-queues/`.**
 
@@ -106,7 +106,7 @@ Add bulk_import_orders. It takes CSV text, checks the header and size limits, re
 **5. Consume it safely.**
 
 ```text
-Add the Worker's queue consumer. For each batch, validate the rows, read the company and user from the message's tenant envelope, check that the import belongs to that company, insert valid orders through the step 7 tenant router (so row-level security applies), and record failed rows with a reason. Use the import ID and row number so a retried message never creates a duplicate order. Explain which errors should retry the message and which should not.
+Add the Worker's queue consumer. For each batch, validate the rows, read the company and user from the message's tenant envelope, check that the import belongs to that company, re-check in the database that the user who started it is still a member of that company with a role that may import orders (stop the import and mark it refused, with a reason, if not), insert valid orders through the step 7 tenant router (so row-level security applies), and record failed rows with a reason. Use the import ID and row number so a retried message never creates a duplicate order. Explain which errors should retry the message and which should not.
 ```
 
 **6. Report status.**
@@ -124,7 +124,7 @@ Deploy, then give me a sample CSV with a few deliberately bad rows and prompts t
 ## Testing targets
 
 - claude.ai and Claude Desktop (primary)
-- ChatGPT (developer mode)
+- ChatGPT (custom MCP server)
 
 ## Submission checklist
 
@@ -135,10 +135,13 @@ Submit through your **fork**, following [SUBMITTING.md](../SUBMITTING.md). ⛔ D
 - [ ] No secrets are committed (`.dev.vars.example` only)
 - [ ] The server is deployed to your own Cloudflare account and the `/mcp` URL works
 - [ ] Tenant isolation: every queue message carries the tenant envelope, the consumer re-checks it before writing, and an import can't write into another company
+- [ ] Authority at run time: a test removes the user mid-import, and the remaining batches are refused instead of written
 - [ ] It works in claude.ai or Claude Desktop
-- [ ] It works in ChatGPT (developer mode)
+- [ ] It works in ChatGPT (custom MCP server)
+- [ ] Screenshots are committed in this step's folder as `claude.png` and `chatgpt.png` (add more files if you need them, and crop out anything private), showing a bulk import being started and its status (including failed rows) in **Claude** and **ChatGPT**
+- [ ] NOTES.md starts with this step's live `/mcp` URL
 - [ ] Tagged `step-12-done` and pushed (in GitHub Desktop: **History**, right-click the commit, **Create Tag…**, then **Push origin**)
-- [ ] Submitted in the form: fork URL, tag `step-12-done`, live server URL, and screenshots of a bulk import being started and its status (including failed rows) in **Claude** and **ChatGPT**
+- [ ] Submitted once through the [form](https://forms.gle/u1m8F7UjDJxk3J9M6), or your response there updated: fork URL, the last step you completed and its live server URL (see [SUBMITTING.md](../SUBMITTING.md#8-submit-your-work))
 
 ## References
 

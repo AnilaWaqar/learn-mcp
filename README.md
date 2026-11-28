@@ -8,12 +8,15 @@
 
 Welcome, readers of [The AI Agent Factory](https://agentfactory.panaversity.org/)! If you have finished your study for [PCAO-F](https://agentfactory.panaversity.org/appendices/exams/associate-foundations/overview/) (Panaversity Certified Associate: Foundations), congratulations: you already know how to work with AI agents and manage the work they do. Now it's time to build. This bootcamp is your hands-on preparation for **CCDV-F** (Claude Certified Developer: Foundations), Anthropic's developer exam, and for **PCDV-F** (Panaversity Certified Developer: Foundations), the Panaversity exam that mirrors it. Just as important, it teaches you to monetize these skills in the international market: building MCP apps for paying clients as a **Forward Deployed Engineer (FDE)** or for your own startup.
 
+> [!NOTE]
+> **🏆 Pakistan's First FDE Hackathon: Build and Sell MCP Apps.** Complete this bootcamp in your fork and submit it by **Sunday 13 December 2026, 11:59 PM (PKT)** for a chance to work with Zia Khan and his team on Business MCP Apps for the international market. Open to everyone in Pakistan, free to enter. **[Read the hackathon announcement](docs/fde-hackathon.md)**.
+
 > [!TIP]
 > **💰 On a budget?** Start with our student guide **[Affordable Agentic AI Development](docs/affordable-agentic-ai.md)**: which AI tools are free, what is worth paying for, and how to compare costs before you buy. See also [What it costs](#what-it-costs) for this bootcamp.
 
 MCP turns two! Anthropic released the Model Context Protocol in November 2024. What started as a way to connect AI apps to tools and data is now becoming the standard for how agents communicate and orchestrate work. MCP also standardizes interactive apps that render inside the chat, through the MCP Apps extension.
 
-MCP's second year was about agents. The [2026-07-28 spec](https://modelcontextprotocol.io/specification/2026-07-28/changelog) made the protocol stateless, with no sessions, so a server runs behind any load balancer, and new features now arrive as optional extensions that clients adopt one at a time. On MCP's second birthday (November 24, 2026), Anthropic made Tasks and Elicitation generally available in Claude, put Skills over MCP into public beta, and announced file uploads. In this bootcamp we learn to build **remote MCP servers** that use these capabilities, one small, incremental step at a time.
+MCP's second year was about agents. The [2026-07-28 spec](https://modelcontextprotocol.io/specification/2026-07-28/changelog) made the protocol stateless, with no sessions, so a server runs behind any load balancer, and new features now arrive as optional extensions that clients adopt one at a time. On MCP's second birthday (November 24, 2026), Anthropic made Tasks and Elicitation generally available in Claude, put Skills over MCP into public beta, and announced file uploads. The maintainers' own [two-year look back](https://blog.modelcontextprotocol.io/posts/mcp-turns-two/) counts more than 2,500 contributors and over 5 billion SDK downloads, most of them in the past year, and since December 2025 MCP has been governed by the vendor-neutral Agentic AI Foundation under the Linux Foundation. The next spec release is planned for March 2027. In this bootcamp we learn to build **remote MCP servers** that use these capabilities, one small, incremental step at a time.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagram-mcp-timeline-dark.png">
@@ -23,15 +26,31 @@ MCP's second year was about agents. The [2026-07-28 spec](https://modelcontextpr
 
 Our north star is **Generative UI + MCP**: AI-native apps built around intent rather than navigation. The model decides what interface to show at runtime, and MCP supplies the tools, data and context behind it. MCP Apps is the open standard that carries that UI into the chat, in both Claude and ChatGPT. ([Generative UI + MCP: The New Stack for AI-Native Applications](https://odsc.medium.com/generative-ui-mcp-the-new-stack-for-ai-native-applications-b62af183f2aa), ODSC, 2026)
 
-This bootcamp is the hands-on companion to the book [The AI Agent Factory, Second Edition](https://agentfactory.panaversity.org/). **You learn by building.** The book teaches the concepts, and this bootcamp is where you practise them: every step ends with something you build, deploy and test yourself in Claude and ChatGPT. Each step's README starts with a **Learn first** section that links the book lessons to study before you build that step. Those lessons all come from **chapters 12 to 20** of the book. Steps 5 to 8 follow chapter 19 (Postgres, row-level security and pgvector on Neon) closely. Where those chapters don't cover a technology yet (Durable Objects, Queues, Workflows and the Events extension), the step says so and links the official docs instead.
+This bootcamp is the hands-on companion to the book [The AI Agent Factory, Second Edition](https://agentfactory.panaversity.org/). **You learn by building.** The book teaches the concepts, and this bootcamp is where you practise them: every step ends with something you build, deploy and test yourself in Claude and ChatGPT. Each step's README starts with a **Learn first** section that links the book lessons to study before you build that step. Those lessons all come from **chapters 12 to 20** of the book. Steps 5 to 8 follow chapter 19 (Postgres, row-level security and pgvector on Neon) closely. Where those chapters don't cover a technology yet (Durable Objects, Queues, Workflows and the Events extension), the step says so and links the official docs instead. The book's [Practise in a bootcamp](https://agentfactory.panaversity.org/how-to-use-this-book/#practise-in-a-bootcamp) section explains why a bootcamp is worth your time and where this one fits beside the book.
 
 ## Why this bootcamp
 
 - **A hands-on way of learning.** You don't learn MCP here by reading or watching. You read the concepts in the book, then build them into a real, deployed MCP server, one small step at a time. By the end, everything you know, you have built yourself.
-- **Hands-on preparation for CCDV-F.** This bootcamp is hands-on preparation for **CCDV-F** (Claude Certified Developer: Foundations), and for **PCDV-F** (Panaversity Certified Developer: Foundations), which mirrors it. You don't just read about MCP servers: you build, deploy and test one in Claude, step by step. See [Certification and Portfolio Roadmaps](https://agentfactory.panaversity.org/certification-and-portfolio-roadmaps).
+- **Hands-on preparation for CCDV-F.** This bootcamp is hands-on preparation for **CCDV-F** (Claude Certified Developer: Foundations), and for **PCDV-F** (Panaversity Certified Developer: Foundations), which mirrors it. You don't just read about MCP servers: you build, deploy and test one in Claude, step by step. It practises the exam's MCP, security and evaluation objectives in depth, but not the whole exam: the [CCDV-F skills map](docs/ccdv-f-skills-map.md) shows what it covers and what to study in the book besides. See [Certification and Portfolio Roadmaps](https://agentfactory.panaversity.org/certification-and-portfolio-roadmaps).
 - **Skills you can monetize in the international market.** Building MCP servers and MCP Apps is work clients around the world pay for today. Every step builds toward a client-ready product, and the capstone is a portfolio piece you can show to clients and employers, whether you work as an FDE or build your own startup.
 - **Part of the FDE 2027 Master Plan.** It is one piece of [The FDE 2027 Master Plan](https://agentfactory.panaversity.org/fde-2027-master-plan) covered in the book, which trains Forward Deployed Engineers (FDEs) and the next generation of AI startup founders.
 - **MCP Apps, one of the book's two products.** The book teaches you to build two kinds of products: **MCP Apps** and **AI Workers that improve themselves**. This bootcamp covers **MCP Apps**. Self-improving AI Workers get their own bootcamp, **Build and Sell Self Improving AI Workers: The CCDV-F Bootcamp Part II**, which is under development.
+
+### Coming from the first bootcamp
+
+If you took [Put AI Workers to Work: The CCAO-F Bootcamp](https://github.com/panaversity/learn-ai-at-work), you already met each problem this bootcamp solves, as the person managing AI work. Here you build the engineering behind it:
+
+| In the first bootcamp you learned to | Here you build | Steps |
+| --- | --- | --- |
+| Give AI approved company knowledge | Resources and search by meaning that cites or abstains | 3, 8 |
+| Define what AI may do (the authority envelope) | Sign-in, roles and per-tool permissions | 4, 16 |
+| Teach company procedures | Skills served to each company | 10 |
+| Keep each company's information apart | Tenant isolation, with row-level security | 4 to 7 |
+| Check AI's work | Automated tests and evals | 8, 17 |
+| Ask a person before anything risky happens | Elicitation confirmations | 14, 16, 20 |
+| Delegate long-running jobs | Queues, Workflows and Tasks | 12, 13, 14 |
+| Diagnose a failed run | Logs, traces and audit records | 16, 17 |
+| Manage an AI Worker | The tools and data it works through | every step |
 
 ## Your client: Stockroom
 
@@ -62,6 +81,29 @@ Each step's README opens with **🏬 Stockroom's ask**: what the client needs fr
 | Payments | [Stripe](https://docs.stripe.com/) in test mode (step 20) |
 | Target clients | claude.ai and Claude Desktop (primary testing), plus ChatGPT |
 
+### Why this stack
+
+These choices form one stack, which we call **the Agent Factory Stack**: **TypeScript** as the language, **Cloudflare** as the infrastructure, **Better Auth** for identity, **Neon Postgres** as the system of record, with **pgvector** inside it for search by meaning, and **MCP** as the way AI clients reach your app. Its main advantage is architectural:
+
+- **Serverless-first.** Your server is a Cloudflare Worker that runs per request, and Neon runs Postgres the same way. There is no machine to size or keep running.
+- **Inexpensive to start.** Cloudflare's free plan needs no credit card, every step fits Cloudflare's and Neon's free plans, and the user's AI client pays for the model, so you can build and demo for a client before you pay for hosting (see [Costs and cleanup](docs/costs-and-cleanup.md)).
+- **Scales on demand.** The same code serves ten users or ten thousand. The database is the part you plan for, in steps 6 and 7.
+- **No servers to manage.** No virtual machines, patching or load balancers: `wrangler deploy` publishes your app, and Cloudflare and Neon run the infrastructure.
+
+Why TypeScript rather than Python, and Workers rather than containers? An MCP app is integration engineering, not machine learning: see [TypeScript and Workers by Default](docs/why-typescript-and-workers.md), and [Cloudflare Workers or Google Cloud Run?](docs/workers-vs-cloud-run.md) for the strongest alternative host.
+
+It is Panaversity's recommended default for MCP apps, not an industry standard. The idea behind it:
+
+> **Build the business capabilities. Expose them through MCP. Let AI clients provide the intelligence. Keep business data in a reliable system of record.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagram-agent-factory-stack-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/diagram-agent-factory-stack-light.png">
+  <img src="assets/diagram-agent-factory-stack-light.png" alt="The Agent Factory Stack in five layers. Intelligence: Claude, ChatGPT or any MCP client runs the model. Protocol: MCP over Streamable HTTP at /mcp with OAuth sign-in, MCP Apps screens and Skills over MCP. Your app, in TypeScript on Cloudflare Workers: the MCP server (step 1), Better Auth (step 4), React widgets (step 9) and skills (step 10). Platform services added as needed: Workers KV (2), D1 (4), Hyperdrive (6), Workers AI (8), Durable Objects (11), Queues (12), Workflows (13). System of record: Neon Postgres with row-level security (steps 5 to 7) and pgvector for search by meaning in the same tables (step 8)." width="100%">
+</picture>
+
+Read **[The Agent Factory Stack](docs/agent-factory-stack.md)** for how an MCP app differs from a traditional web app, which Cloudflare service arrives in which step, why we use Better Auth rather than a second OAuth server and Hyperdrive in front of Neon, which libraries we leave out, and the honest trade-off: what ties you to Cloudflare and what moves with you.
+
 ## Getting started
 
 ### Prerequisites
@@ -72,13 +114,13 @@ Each step's README opens with **🏬 Stockroom's ask**: what the client needs fr
 - A [Cloudflare](https://dash.cloudflare.com/sign-up) account
 - A [Neon](https://neon.com/) account
 - The same Claude account, to connect and test your servers in Claude Desktop and claude.ai
-- A ChatGPT account with developer mode on, to check your servers work there too
+- A ChatGPT account that can [add a custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server) (in **ChatGPT Plugins** on the web; it used to be called developer mode), to check your servers work there too
 
 #### What it costs
 
 - **Claude:** Claude Code in Claude Desktop needs a paid Claude plan (Pro or higher).
-- **ChatGPT:** developer mode needs a paid ChatGPT plan that includes it.
-- **Cloudflare and Neon:** most steps fit the free plans. Each step links the product's pricing or limits page; check it before you upgrade, and set a spending alert if you do.
+- **ChatGPT:** adding a custom MCP server depends on your ChatGPT plan and, on a work account, your workspace's policies. Check [OpenAI's page](https://developers.openai.com/api/docs/guides/custom-mcp-server) before you start.
+- **Cloudflare and Neon:** every step fits the free plans. Neon's Free plan allows 10 branches per project and the bootcamp uses one per step from step 5, so delete a step's branch once it is graded. The **[Costs and cleanup](docs/costs-and-cleanup.md)** guide lists every service, what could cost money and what you may delete after grading.
 - **Workers AI:** step 8's embeddings fit the daily free allowance for small documents.
 - **Anthropic API:** from step 17, the automated eval script calls the Claude API, which costs a little per run.
 - **Stripe:** test mode (step 20) is free.
@@ -88,13 +130,15 @@ Each step's README opens with **🏬 Stockroom's ask**: what the client needs fr
 
 ### How we work: local first, human in the loop
 
-This bootcamp follows the way Panaversity's own team works: Claude does most of the work on your computer, and you decide what reaches GitHub.
+This bootcamp follows the **[Panaversity AI Method](docs/panaversity-ai-method.md)**, the way Panaversity's own team works with AI ([How the Panaversity team works](https://agentfactory.panaversity.org/claude-and-chatgpt-2/new-way-of-working/how-the-panaversity-team-works/#what-is-the-panaversity-ai-method) in the book). It has five steps: define the problem, set up the environment, write the four-part brief, improve the work with the Dr. Gilsdorf method, then check and commit. In this bootcamp, each step's README defines the problem (Stockroom's ask and what you will build) and gives you the brief as its prompts. Items 1 to 6 below set up the environment, and item 7 is how you improve, check and commit each step. Claude does most of the work on your computer, and you decide what reaches GitHub.
 
 1. **Clone your fork to your computer** with GitHub Desktop ([Set up](#set-up-fork-clone-and-sync) below).
 2. **Make a Claude project for the bootcamp.** In the Claude app, create a project, add your local `learn-mcp` folder to it, and add your GitHub fork (`<your-username>/learn-mcp`) as its repository. A project has a coordinator you brief in its main chat, threads that do the work, and settings for its instructions, connectors, plugins and model ([Projects redesigned](https://claude.com/resources/articles/projects-redesigned), Anthropic). In the project's instructions, write: *"Work in my local clone of learn-mcp. Read AGENTS.md first. Never commit or push: I review, commit and push in GitHub Desktop."*
-3. **Work in threads.** Start a thread in the project for each step and paste the step's prompts into it. Claude edits the files in your local folder and runs commands on your computer after you approve them.
+3. **Work in threads.** Start a thread in the project for each step and paste the step's prompts into it. Claude edits the files in your local folder and runs commands on your computer, within the permissions you give it (item 6). You can open the same folder in VS Code to read and edit the files yourself.
 4. **You commit, not Claude.** Read the changes, then commit, tag and push them yourself in GitHub Desktop. If you use a branch in your own fork, open its pull request in GitHub Desktop or on github.com, inside your fork only, never to the bootcamp repo. Nothing reaches GitHub until a person has read it: that is the human in the loop.
 5. **Long jobs while your computer is off.** Work in your local folder stops when your computer sleeps or the lid is closed. For a long-running task, start a cloud session on your GitHub fork instead. It runs on Anthropic's computers, and its work comes back to your fork as a branch that you review, pull and merge yourself. Plugins you installed in the app don't load in a cloud session, but the skills still work there, because the session runs on a copy of your fork, and the fork carries them in [`.claude/skills/`](.claude/skills/). Start it as a cloud session on the fork itself, not as a thread of your project, because project threads don't load a repo's skills.
+6. **Make "Claude never commits" a boundary, not just a request.** A rule in a prompt is not a permission. Claude can only do what your computer lets it do, so limit what it can reach. Give Claude the least access the step needs: let routine commands for the step (such as `npm install`, `npm test` and `npm run dev`) run under narrow permissions, and approve anything sensitive or irreversible yourself. Always refuse any `git push`, and any `wrangler deploy` or `wrangler secret put` that the step's prompt didn't ask for. Use Cloudflare, Neon and Stripe accounts made for the bootcamp, with Stripe in test mode, and never sign in to a client's or an employer's production account on the computer you build on. Keep keys in `.dev.vars`, never in a prompt or chat. At the start of each step, ask Claude which permissions and accounts it can use, and check its answer against your settings. It's the same least-privilege rule you build into your servers in step 16.
+7. **Improve, then check and commit.** Before you commit a step, ask Claude to run the step's tests and the checks in its submission checklist, grade the work out of 10 with evidence, and improve it in rounds toward 9.5 (the [Dr. Gilsdorf method](https://agentfactory.panaversity.org/claude-and-chatgpt-2/new-way-of-working/how-the-panaversity-team-works/#how-do-we-improve-the-work); the [end-of-step prompt](docs/panaversity-ai-method.md#a-prompt-for-the-end-of-each-step) does this for you). The tests are pass-or-fail checks, and they count for more than any grade: a failed test or a cross-tenant leak means the step isn't done, whatever the grade says. For milestone steps, get a second AI's independent review: open the same folder in Codex and tell it to review only, or, if you can't, ask Claude for a zip of the step folder (never `.dev.vars` or keys) and give it to ChatGPT on the web. Then read the diff in GitHub Desktop, commit, tag and push it yourself, and write in `NOTES.md` what you would do differently next time.
 
 > **Good to know.** Claude projects are in beta for Pro and Max subscribers and are still rolling out; if you don't have them yet, join the waitlist linked from Anthropic's [Projects redesigned](https://claude.com/resources/articles/projects-redesigned) article. Anthropic's article doesn't give menu names, so the wording here describes the steps in general terms. Threads work directly on the local folder you add to the project, on your computer. (Anthropic's article was written when threads ran only in the cloud; local folders came after it.) Threads don't load the repo's bundled skills on their own (book lesson [12.8](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/both-ai-vendors/#the-details-tool-by-tool)), so add them to your Claude account once, under **Customize → Plugins** or **Customize → Skills** (see [Built-in skills](#built-in-skills)). If you don't have projects yet, open your local `learn-mcp` folder in the **Code** tab of Claude Desktop instead. Everything else stays the same, including committing in GitHub Desktop.
 
@@ -102,7 +146,9 @@ This bootcamp follows the way Panaversity's own team works: Claude does most of 
 
 This bootcamp is also an assignment, and you do all your work in **your own fork** of this repo.
 
-> ⛔ **Do not open pull requests to this repository.** Your work stays in your fork, and you submit through the submission form. Pull requests to `panaversity/learn-mcp` will be closed without review.
+> ⛔ **Do not open pull requests to this repository.** Your work stays in your fork, and you submit through the [submission form](https://forms.gle/u1m8F7UjDJxk3J9M6). Pull requests to `panaversity/learn-mcp` will be closed without review.
+
+> 💬 **Have a question? Create an issue.** If something in a step is unclear, a prompt doesn't work as written or a link is broken, [create an issue in this repo](https://github.com/panaversity/learn-mcp/issues). Search the open issues first, name the step in the title, and never paste a key, a token or a connection string. Issues are for questions, and your fork is for your work.
 
 **1. Fork the repo.** Sign in to GitHub, open [panaversity/learn-mcp](https://github.com/panaversity/learn-mcp), and click **Fork** (top right). Choose your own account as the owner, keep the name `learn-mcp`, and click **Create fork**.
 
@@ -116,7 +162,7 @@ This bootcamp is also an assignment, and you do all your work in **your own fork
 
 To avoid merge conflicts, don't edit the bootcamp's own files (`README.md`, `AGENTS.md`, `SUBMITTING.md`, `.claude/skills/`, or the `README.md` in each step folder). Put your own notes in a `NOTES.md` inside the step folder.
 
-**5. Work, tag and submit.** Build each step in its folder, deploy it to your own Cloudflare (and Neon) accounts, commit and tag it in GitHub Desktop (in **History**, right-click the commit, choose **Create Tag…** and name it `step-01-done`, then click **Push origin**), and submit it through the form. **[SUBMITTING.md](SUBMITTING.md)** has the full details: tagging, keeping secrets out of your public fork, and exactly what to submit for each step.
+**5. Work, tag and submit.** Build each step in its folder, deploy it to your own Cloudflare (and Neon) accounts, commit and tag it in GitHub Desktop (in **History**, right-click the commit, choose **Create Tag…** and name it `step-01-done`, then click **Push origin**), and save its screenshots in the step's folder as `claude.png` and `chatgpt.png`. You submit once, through the [submission form](https://forms.gle/u1m8F7UjDJxk3J9M6), and your work is judged from your fork. **[SUBMITTING.md](SUBMITTING.md)** has the full details: tagging, keeping secrets out of your public fork, and exactly what your fork needs for each step.
 
 ### Built-in skills
 
@@ -140,34 +186,36 @@ Then type `/` in a thread's prompt box: you should see `build-mcp-server`, `buil
 
 ## Roadmap
 
-Each step lives in its own numbered directory and builds on the one before it. Every step is currently **under development**: each folder has a README with the planned content, and the code is coming soon.
+Each step lives in its own numbered directory and builds on the one before it. Each folder holds a README that tells you what to build and gives you the prompts to build it with Claude. There is no starter or solution code to download: **you write the code yourself**, with Claude, in your own fork, and that code is what you submit.
+
+**What "Ready to build" means.** The **Instructions** column says a step's learning instructions are complete: what to build, the book lessons, the prompts and the submission checklist. It does not say that a reference implementation of the step has been independently built and tested. The bootcamp team is building the steps alongside the first cohort, and tools and vendor APIs change, so if a prompt or a link doesn't work as written, [create an issue](https://github.com/panaversity/learn-mcp/issues) and sync your fork to pick up fixes.
 
 Start with **Step 00: Are You Ready? Readiness Check**, a short self-check of the skills every step assumes (Git and GitHub, the terminal, reading TypeScript, HTTP and JSON, SQL basics, secrets and working with Claude in a Claude project). If you pass its seven checks, you go straight to step 1.
 
-| Step | Directory | Topic | Status |
+| Step | Directory | Topic | Instructions |
 | --- | --- | --- | --- |
-| 0 | [`step-00-readiness-check/`](step-00-readiness-check/) | Are you ready? Readiness check: seven short tests, with book sections for any you don't pass. Not graded | 🚧 Under development |
-| 1 | [`step-01-hello-world/`](step-01-hello-world/) | Hello world: a minimal remote MCP server on Cloudflare | 🚧 Under development |
-| 2 | [`step-02-tool-design/`](step-02-tool-design/) | Designing good tools | 🚧 Under development |
-| 3 | [`step-03-resources-and-prompts/`](step-03-resources-and-prompts/) | Resources and prompts: the other two MCP primitives, and when to use each instead of a tool | 🚧 Under development |
-| 4 | [`step-04-auth/`](step-04-auth/) | Adding authorization with Better Auth and D1: sign-in, companies (tenants) and roles | 🚧 Under development |
-| 5 | [`step-05-relational-databases/`](step-05-relational-databases/) | Relational databases with Neon: the server connects to Neon, and you design its sales schema through the first three normal forms, with read-only tools over it | 🚧 Under development |
-| 6 | [`step-06-neon-production/`](step-06-neon-production/) | Production data tools on Neon: Hyperdrive, paginated and transactional tools, and row-level security | 🚧 Under development |
-| 7 | [`step-07-multi-tenancy/`](step-07-multi-tenancy/) | Multi-tenant MCP servers and databases: isolation models, tenant context in every call, shared and dedicated databases, and cross-tenant tests | 🚧 Under development |
-| 8 | [`step-08-semantic-search-pgvector/`](step-08-semantic-search-pgvector/) | Search by meaning with pgvector: tenant-scoped retrieval on Neon, answers that cite or abstain, and a question set in CI | 🚧 Under development |
-| 9 | [`step-09-generative-ui-mcp-apps/`](step-09-generative-ui-mcp-apps/) | Generative UI with MCP Apps: fixed React widgets that tools return, with the model selecting which one to show | 🚧 Under development |
-| 10 | [`step-10-skills-over-mcp/`](step-10-skills-over-mcp/) | Skills over MCP: a shared playbook plus skills built for each company, served from your signed-in server | 🚧 Under development |
-| 11 | [`step-11-durable-objects/`](step-11-durable-objects/) | Per-user state with Durable Objects: draft orders and rate limits that stay consistent | 🚧 Under development |
-| 12 | [`step-12-queues/`](step-12-queues/) | Background work with Queues: bulk imports processed in batches, with retries | 🚧 Under development |
-| 13 | [`step-13-cloudflare-workflows/`](step-13-cloudflare-workflows/) | Durable jobs with Cloudflare Workflows: multi-step, retryable work that a tool starts and the model checks on | 🚧 Under development |
-| 14 | [`step-14-tasks/`](step-14-tasks/) | Long-running work with Tasks | 🚧 Under development |
-| 15 | [`step-15-events/`](step-15-events/) | Events | 🚧 Under development |
-| 16 | [`step-16-security-hardening/`](step-16-security-hardening/) | Security hardening: threat model, token audience, least-privilege tools, elicitation confirmations, prompt injection, secrets and audit | 🚧 Under development |
-| 17 | [`step-17-testing-and-observability/`](step-17-testing-and-observability/) | Testing, evals and observability: tests in the Workers runtime, a tool-selection eval set, logs and traces | 🚧 Under development |
-| 18 | [`step-18-deploy-and-test/`](step-18-deploy-and-test/) | Deploying and testing on claude.ai, Claude Desktop and ChatGPT | 🚧 Under development |
-| 19 | [`step-19-generative-ui-dashboard/`](step-19-generative-ui-dashboard/) | Generative UI: an intent-driven dashboard, where the model composes a screen from approved widgets and fills it with Neon data | 🚧 Under development |
-| 20 | [`step-20-billing-and-distribution/`](step-20-billing-and-distribution/) | Billing and distribution: Stripe plans, usage limits on every call, and listing in Claude's and ChatGPT's directories | 🚧 Under development |
-| 21 | [`step-21-capstone-mcp-app/`](step-21-capstone-mcp-app/) | Capstone: a complete, client-ready MCP app (Stockroom, or your own client) built from the bootcamp's core plus the extras the client needs | 🚧 Under development |
+| 0 | [`step-00-readiness-check/`](step-00-readiness-check/) | Are you ready? Readiness check: seven short tests, with book sections for any you don't pass. Not graded | ✅ Ready to build |
+| 1 | [`step-01-hello-world/`](step-01-hello-world/) | Hello world: a minimal remote MCP server on Cloudflare | ✅ Ready to build |
+| 2 | [`step-02-tool-design/`](step-02-tool-design/) | Designing good tools | ✅ Ready to build |
+| 3 | [`step-03-resources-and-prompts/`](step-03-resources-and-prompts/) | Resources and prompts: the other two MCP primitives, and when to use each instead of a tool | ✅ Ready to build |
+| 4 | [`step-04-auth/`](step-04-auth/) | Adding authorization with Better Auth and D1: sign-in, companies (tenants) and roles | ✅ Ready to build |
+| 5 | [`step-05-relational-databases/`](step-05-relational-databases/) | Relational databases with Neon: the server connects to Neon, and you design its sales schema through the first three normal forms, with read-only tools over it | ✅ Ready to build |
+| 6 | [`step-06-neon-production/`](step-06-neon-production/) | Production data tools on Neon: Hyperdrive, paginated and transactional tools, and row-level security | ✅ Ready to build |
+| 7 | [`step-07-multi-tenancy/`](step-07-multi-tenancy/) | Multi-tenant MCP servers and databases: isolation models, tenant context in every call, shared and dedicated databases, and cross-tenant tests | ✅ Ready to build |
+| 8 | [`step-08-semantic-search-pgvector/`](step-08-semantic-search-pgvector/) | Search by meaning with pgvector: tenant-scoped retrieval on Neon, answers that cite or abstain, and a question set in CI | ✅ Ready to build |
+| 9 | [`step-09-generative-ui-mcp-apps/`](step-09-generative-ui-mcp-apps/) | Generative UI with MCP Apps: fixed React widgets that tools return, with the model selecting which one to show | ✅ Ready to build |
+| 10 | [`step-10-skills-over-mcp/`](step-10-skills-over-mcp/) | Skills over MCP: a shared playbook plus skills built for each company, served from your signed-in server | ✅ Ready to build |
+| 11 | [`step-11-durable-objects/`](step-11-durable-objects/) | Per-user state with Durable Objects: draft orders and rate limits that stay consistent | ✅ Ready to build |
+| 12 | [`step-12-queues/`](step-12-queues/) | Background work with Queues: bulk imports processed in batches, with retries | ✅ Ready to build |
+| 13 | [`step-13-cloudflare-workflows/`](step-13-cloudflare-workflows/) | Durable jobs with Cloudflare Workflows: multi-step, retryable work that a tool starts and the model checks on | ✅ Ready to build |
+| 14 | [`step-14-tasks/`](step-14-tasks/) | Long-running work with Tasks | ✅ Ready to build |
+| 15 | [`step-15-events/`](step-15-events/) | Events | ✅ Ready to build |
+| 16 | [`step-16-security-hardening/`](step-16-security-hardening/) | Security hardening: threat model, token audience, least-privilege tools, elicitation confirmations, prompt injection, secrets and audit | ✅ Ready to build |
+| 17 | [`step-17-testing-and-observability/`](step-17-testing-and-observability/) | Testing, evals and observability: tests in the Workers runtime, a tool-selection eval set, logs and traces | ✅ Ready to build |
+| 18 | [`step-18-deploy-and-test/`](step-18-deploy-and-test/) | Deploying and testing on claude.ai, Claude Desktop and ChatGPT | ✅ Ready to build |
+| 19 | [`step-19-generative-ui-dashboard/`](step-19-generative-ui-dashboard/) | Generative UI: an intent-driven dashboard, where the model composes a screen from approved widgets and fills it with Neon data | ✅ Ready to build |
+| 20 | [`step-20-billing-and-distribution/`](step-20-billing-and-distribution/) | Billing and distribution: Stripe plans, usage limits on every call, and listing in Claude's and ChatGPT's directories | ✅ Ready to build |
+| 21 | [`step-21-capstone-mcp-app/`](step-21-capstone-mcp-app/) | Capstone: a complete, client-ready MCP app (Stockroom, or your own client) built from the bootcamp's core plus the extras the client needs | ✅ Ready to build |
 
 ### Milestones and pacing
 
@@ -188,13 +236,13 @@ The whole bootcamp is about 125 to 164 hours. You don't have to finish it to get
 | --- | --- | --- | --- |
 | Foundation | 1 to 4 | 18 to 22 hours | A signed-in remote MCP server with companies and roles, working in Claude and ChatGPT |
 | Professional | 1 to 10 | 56 to 70 hours | A multi-tenant server with forced row-level security, cited search and MCP Apps widgets |
-| Advanced | 1 to 21 | 125 to 164 hours | A production, billed, client-ready MCP app |
+| Advanced | 1 to 21 | 125 to 164 hours | A tested, deployed MCP app with a commercial proposal |
 
 **Multi-tenancy runs through the whole bootcamp.** Every user belongs to a company from step 4, every business row carries it in its keys from step 5, the database enforces it with forced row-level security from step 6, step 7 makes it the server's architecture, step 8 keeps search by meaning inside it, and from step 8 on every step's checklist includes a tenant-isolation check.
 
 ### What this bootcamp practises for CCDV-F
 
-The bootcamp is hands-on preparation, not a copy of the exam. Use the official CCDV-F exam guide as the source for the exam's own domains and weights, and use this map to find where you practised each skill. **Direct** rows are developer skills an exam about building with Claude is likely to cover. **Supporting** rows build the skills behind them. **FDE** rows are for client work, not the exam. Finishing the bootcamp does not by itself mean you are ready for the exam: check yourself against the official guide.
+The bootcamp is hands-on preparation, not a copy of the exam. For each of the exam guide's 24 objectives, the **[CCDV-F skills map](docs/ccdv-f-skills-map.md)** shows whether this bootcamp practises it, in which steps, what evidence in your fork shows it, and what is left for you to study in the book. The table below is the short version. **Direct** rows practise objectives in the exam guide's Tools and MCP, Security and Safety, and evaluation domains. **Supporting** rows build the skills behind them. **FDE** rows are for client work, not the exam. Finishing the bootcamp does not by itself mean you are ready for the exam: check yourself against the official guide.
 
 | Skill | Kind | Steps |
 | --- | --- | --- |
@@ -231,7 +279,7 @@ Each step's code lives in its own folder and starts from a copy of the previous 
 
 We test everything in claude.ai and Claude Desktop, and we also make it work in ChatGPT. To stay portable, every UI we build ships as a standard **[MCP App](https://modelcontextprotocol.io/seps/1865-mcp-apps-interactive-user-interfaces-for-mcp)**: an HTML/JS app that the host renders in a sandboxed frame in the chat. We use the standard MCP Apps APIs (`@modelcontextprotocol/ext-apps`) rather than any client-specific API, so one server works in both clients.
 
-We use the three kinds of screen from book lesson [20.10 Screens the AI designs](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/screens-the-ai-designs/):
+We use the three kinds of screen from book lesson [20.10 Should the AI design the screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/screens-the-ai-designs/):
 
 | Kind of screen | What it means | Where |
 | --- | --- | --- |
