@@ -1,5 +1,7 @@
 # Step 06 notes: production data tools on Neon
 
+**Live server:** https://learn-mcp-step-06.anilawaqar101.workers.dev/mcp
+
 The step 05 sales server, made ready for real clients: Hyperdrive in front of Neon, a least-privilege database role, paged and transactional tools, and row-level security.
 
 *(README prompts 1 to 7 are done: built, deployed and tested.)*
