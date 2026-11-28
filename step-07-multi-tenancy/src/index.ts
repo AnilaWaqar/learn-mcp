@@ -3,14 +3,15 @@ import { createMcpHandler } from "agents/mcp/server";
 import { AUTH_BASE_PATH, mcpResourceUrl } from "./auth-options";
 import { createAuth } from "./auth";
 import { safeErrorFields } from "./errors";
-import { callerFromAuthInfo, resolveCaller, toAuthInfo } from "./identity";
+import { tenantFromAuthInfo, toAuthInfo } from "./identity";
 import { servePage } from "./pages";
 import { createServer } from "./server";
+import { resolveTenant } from "./tenant";
 
 // Created once, when the Worker starts. The handler holds no request data:
 // for every request it calls the factory to get a brand-new McpServer, built
-// for the caller that index.ts verified (passed in as authInfo).
-const mcpHandler = createMcpHandler(({ authInfo }) => createServer(callerFromAuthInfo(authInfo)), {
+// for the tenant that index.ts verified (passed in as authInfo).
+const mcpHandler = createMcpHandler(({ authInfo }) => createServer(tenantFromAuthInfo(authInfo)), {
   route: "/mcp",
   // Errors the handler catches (including a notification it couldn't deliver)
   // go to the Worker's logs instead of disappearing.
@@ -50,10 +51,13 @@ export default {
       const protectedMcp = requireMcpAuth(
         auth,
         async (verifiedRequest, claims) => {
-          const result = await resolveCaller(env.AUTH_DB, claims);
+          // One tenant context per request: company and user from the token,
+          // membership and role from the database, and a request ID for logs
+          // and background work.
+          const result = await resolveTenant(env.AUTH_DB, claims, crypto.randomUUID());
           if (!result.ok) return refusal(result.status, result.message);
           const token = (verifiedRequest.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-          return mcpHandler.fetch(verifiedRequest, { authInfo: toAuthInfo(token, claims, result.caller) });
+          return mcpHandler.fetch(verifiedRequest, { authInfo: toAuthInfo(token, claims, result.tenant) });
         },
         { resource: mcpResourceUrl(url.origin) },
       );

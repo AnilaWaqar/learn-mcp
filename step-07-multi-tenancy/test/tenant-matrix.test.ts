@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { database, type Tx } from "../src/db";
 import { BUSINESS_QUESTIONS, COMPARISONS, QUESTIONS, describeSchema, listOrders, salesSummary } from "../src/sales";
 import { DEMO_ORG, SEED_STEPS } from "../src/seed-sql";
-import { forTenant } from "../src/tenant";
+import { forTenant } from "../src/tenant-db";
 import { connectUser, type ConnectedUser } from "./auth";
 import { bearer, mcpRequest, readReply, toolCall, type JsonRpcResponse } from "./mcp";
 import { hasDatabase, owner } from "./owner";

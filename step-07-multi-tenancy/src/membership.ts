@@ -25,13 +25,35 @@ function toIsoDate(value: unknown): string {
   return Number.isNaN(date.getTime()) ? String(value) : date.toISOString();
 }
 
-// The caller's role in one company, or null if they aren't a member of it.
-export async function findRole(db: D1Database, userId: string, orgId: string): Promise<Role | null> {
+// Where a company's business data lives: shared tables, or its own database.
+export type Tier = "shared" | "dedicated";
+
+export interface Membership {
+  role: Role;
+  tier: Tier;
+  databaseBinding: string; // the Worker's Hyperdrive binding for that database
+}
+
+// The caller's role in one company and where that company's data lives, or
+// null if they aren't a member of it. One query: the tenant catalog
+// (auth-migrations/0003_tenants.sql) is joined in, so routing costs no extra
+// round trip. A company with no catalog row is on the shared tier.
+export async function findMembership(db: D1Database, userId: string, orgId: string): Promise<Membership | null> {
   const row = await db
-    .prepare(`SELECT role FROM "member" WHERE "userId" = ?1 AND "organizationId" = ?2 LIMIT 1`)
+    .prepare(
+      `SELECT m."role" AS role, t."tier" AS tier, t."database_binding" AS databaseBinding
+         FROM "member" m LEFT JOIN "tenants" t ON t."org_id" = m."organizationId"
+        WHERE m."userId" = ?1 AND m."organizationId" = ?2
+        LIMIT 1`,
+    )
     .bind(userId, orgId)
-    .first<{ role: string }>();
-  return row ? toRole(row.role) : null;
+    .first<{ role: string; tier: Tier | null; databaseBinding: string | null }>();
+  if (!row) return null;
+  return {
+    role: toRole(row.role),
+    tier: row.tier ?? "shared",
+    databaseBinding: row.databaseBinding ?? "HYPERDRIVE",
+  };
 }
 
 // The company a user joined first. A new session starts in this company.

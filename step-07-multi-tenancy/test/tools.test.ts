@@ -3,7 +3,7 @@ import { createExecutionContext } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { createMcpHandler } from "agents/mcp/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { Sql } from "../src/db";
+import type { TenantRunner } from "../src/tenant-db";
 import { safeErrorFields } from "../src/errors";
 import { registerSalesTools } from "../src/sales-tools";
 import { connectUser, type ConnectedUser } from "./auth";
@@ -132,13 +132,11 @@ describe("bad input", () => {
 describe("a database failure", () => {
   it("is reported as a safe next step, and the real error goes to the logs", async () => {
     // A throwaway server whose database is down.
-    const down: () => Sql = () => {
-      throw new Error("connect ECONNREFUSED 10.0.0.1:5432 (internal detail)");
-    };
-    const caller = { userId: "user_x", orgId: "org_x", role: "member" as const, clientId: "test" };
+    const down: TenantRunner = () => Promise.reject(new Error("connect ECONNREFUSED 10.0.0.1:5432 (internal detail)"));
+    const tenant = { userId: "user_x", orgId: "org_x", role: "member" as const, tier: "shared" as const, databaseBinding: "HYPERDRIVE", requestId: "req_x", clientId: "test" };
     const handler = createMcpHandler(() => {
       const server = new McpServer({ name: "down", version: "0.0.0" });
-      registerSalesTools(server, down, caller);
+      registerSalesTools(server, down, tenant);
       return server;
     });
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});

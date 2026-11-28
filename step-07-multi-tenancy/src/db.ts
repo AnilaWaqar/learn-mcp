@@ -14,17 +14,23 @@
 import postgres from "postgres";
 
 export type Sql = postgres.Sql;
-// A connection inside a transaction: what forTenant (src/tenant.ts) hands to
-// every query.
+// A connection inside a transaction: what forTenant (src/tenant-db.ts) hands
+// to every query.
 export type Tx = postgres.TransactionSql;
+
+// The shared database. Tools don't call this: they go through the tenant
+// router (src/tenant-db.ts), which picks the shared or a dedicated database.
+export function database(env: Env): Sql {
+  return connect(env.HYPERDRIVE);
+}
 
 // Called per request: Workers don't allow one request to reuse another's
 // connection, and creating the client is cheap because Hyperdrive holds the
-// real connections. The connection string comes from the HYPERDRIVE binding:
-// in production it points at Hyperdrive (which logs in as stockroom_app); under
-// wrangler dev and the tests, at the local branch from .dev.vars.
-export function database(env: Env): Sql {
-  return postgres(env.HYPERDRIVE.connectionString, {
+// real connections. In production the binding points at Hyperdrive (which logs
+// in as stockroom_app); under wrangler dev and the tests, at the branch in
+// .dev.vars (CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<BINDING>).
+export function connect(hyperdrive: Hyperdrive): Sql {
+  return postgres(hyperdrive.connectionString, {
     // Workers limit how many outside connections one request may open.
     max: 5,
     // Skip the extra query that looks up custom types: we use none.

@@ -1,9 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Sql, Tx } from "./db";
 import { safeErrorFields, toolError, withDatabase } from "./errors";
-import type { Caller } from "./identity";
-import { forTenant } from "./tenant";
+import type { TenantContext } from "./tenant";
+import type { TenantRunner } from "./tenant-db";
 import {
   BUSINESS_QUESTIONS,
   COMPARISONS,
@@ -25,7 +24,7 @@ import {
 // the model chooses from fixed lists (a table, a named question, a grouping)
 // or sends a few checked values (a date, an email, a product name), and
 // src/sales.ts holds the SQL behind each one, with every value sent as a
-// parameter. Every query is filtered to the caller's company (caller.orgId,
+// parameter. Every query is filtered to the caller's company (tenant.orgId,
 // from the verified token).
 //
 // Tool names, descriptions and schemas are prompts: the model reads them to
@@ -61,10 +60,10 @@ const NO_DATA_HINT =
   "Your company has no sales data yet. Ask whoever runs this server to load the sample data into your company " +
   "(npm run db:seed in the server project).";
 
-export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Caller): void {
-  // Every tool runs its queries through this: one transaction with the
-  // caller's company set, so row-level security shows only that company's rows.
-  const inTenant = <T>(work: (tx: Tx) => Promise<T>): Promise<T> => forTenant(sql(), caller.orgId, work);
+export function registerSalesTools(server: McpServer, inTenant: TenantRunner, tenant: TenantContext): void {
+  // Every tool runs its queries through inTenant: one transaction in the
+  // company's own database (shared or dedicated, picked by the tenant router)
+  // with the company set, so row-level security shows only that company's rows.
 
   server.registerTool(
     "describe_schema",
@@ -76,7 +75,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
         "many rows your company has in each table. Use this to explain how the data is organized or how tables " +
         "relate, or before answering a question about the design. It doesn't return the data itself: use " +
         "answer_business_question for that.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         table: z
           .enum(SALES_TABLES, { error: `table must be one of: ${SALES_TABLES.join(", ")}.` })
           .optional()
@@ -102,7 +101,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
     },
     async ({ table }) =>
       withDatabase("describe_schema", "Try again in a moment.", async () => {
-        const tables = await inTenant((tx) => describeSchema(tx, caller.orgId, table));
+        const tables = await inTenant((tx) => describeSchema(tx, tenant.orgId, table));
         // Everything the model needs goes in the text, not only in
         // structuredContent: some clients (Claude among them) may show the
         // model only the text. Without the UNIQUE and CHECK lines here, Claude
@@ -136,7 +135,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
         "Pick the question that matches what the user asked. Optionally narrow it to one year, and for ranked lists " +
         "choose how many rows to return. Amounts are in the shop's currency. If none of the ten fits, say so rather " +
         "than forcing one.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         question: z
           .enum(QUESTIONS, { error: `question must be one of: ${QUESTIONS.join(", ")}.` })
           .describe("Which question to answer."),
@@ -166,7 +165,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
     async ({ question, year, limit }) =>
       withDatabase("answer_business_question", "Try again in a moment.", async () => {
         const definition = BUSINESS_QUESTIONS[question];
-        const rows = await inTenant((tx) => definition.run(tx, { orgId: caller.orgId, year: year ?? null, limit }));
+        const rows = await inTenant((tx) => definition.run(tx, { orgId: tenant.orgId, year: year ?? null, limit }));
         const period = year ? ` in ${year}` : "";
         const text =
           rows.length === 0
@@ -195,7 +194,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
         `${comparisonList}. ` +
         "Use this when the user asks why the data is designed this way, why the old spreadsheet gave odd answers " +
         "(such as a customer in two cities), or what normalization fixes.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         comparison: z
           .enum(COMPARISONS, { error: `comparison must be one of: ${COMPARISONS.join(", ")}.` })
           .describe("Which comparison to run."),
@@ -211,7 +210,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
     },
     async ({ comparison }) =>
       withDatabase("compare_designs", "Try again in a moment.", async () => {
-        const result = await inTenant((tx) => compareDesigns(tx, caller.orgId, comparison));
+        const result = await inTenant((tx) => compareDesigns(tx, tenant.orgId, comparison));
         const show = (rows: Record<string, unknown>[]) =>
           rows.length === 0 ? "  (no rows)" : rows.map((row) => `  - ${JSON.stringify(row)}`).join("\n");
         const text =
@@ -236,7 +235,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
         "most `limit` orders; if nextCursor isn't null, call again with that cursor (and the same filters) for the " +
         "next page. For totals rather than individual orders, use get_sales_summary instead.",
       inputSchema: z
-        .object({
+        .strictObject({
           ...dateRange,
           customer_email: z
             .email({ error: "customer_email must be an email address, e.g. sara.malik@example.com." })
@@ -282,7 +281,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
         const page = await inTenant((tx) =>
           listOrders(
             tx,
-            caller.orgId,
+            tenant.orgId,
             { from: from ?? null, to: to ?? null, customerEmail: customer_email ?? null, product: product ?? null },
             limit,
             after,
@@ -328,7 +327,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
         "to a date range. Use this for 'how much', 'which sold best' or 'who bought most'; to see individual " +
         "orders, use list_orders.",
       inputSchema: z
-        .object({
+        .strictObject({
           group_by: z
             .enum(SUMMARY_GROUPS, { error: `group_by must be one of: ${SUMMARY_GROUPS.join(", ")}.` })
             .describe("Group the totals by month, product or customer."),
@@ -354,8 +353,8 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
         const range = { from: from ?? null, to: to ?? null };
         // Both queries in one transaction: the rows and the totals see the same data.
         const { rows, totals } = await inTenant(async (tx) => ({
-          rows: await salesSummary(tx, caller.orgId, { groupBy: group_by, ...range, limit }),
-          totals: await salesTotals(tx, caller.orgId, range),
+          rows: await salesSummary(tx, tenant.orgId, { groupBy: group_by, ...range, limit }),
+          totals: await salesTotals(tx, tenant.orgId, range),
         }));
         const period = from || to ? ` (${from ?? "start"} to ${to ?? "today"})` : "";
         const text =
@@ -383,7 +382,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
         "order the user asks for, and never retry after a success; if unsure whether it went through, check " +
         "list_orders for the customer first. Use exact customer emails and product names (get_sales_summary lists " +
         "them).",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         customer_email: z
           .email({ error: "customer_email must be the customer's email address, e.g. sara.malik@example.com." })
           .max(254, "customer_email can be at most 254 characters.")
@@ -436,7 +435,7 @@ export function registerSalesTools(server: McpServer, sql: () => Sql, caller: Ca
     },
     async ({ customer_email, lines }) => {
       try {
-        const order = await inTenant((tx) => createOrder(tx, caller.orgId, customer_email, lines));
+        const order = await inTenant((tx) => createOrder(tx, tenant.orgId, customer_email, lines));
         const text =
           `Created order ${order.order_id} for ${order.customer} on ${order.order_date}, total ${order.total}:\n` +
           order.lines.map((l) => `- ${l.quantity} × ${l.product} at ${l.unit_price} = ${l.line_total}`).join("\n");

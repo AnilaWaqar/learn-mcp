@@ -10,3 +10,10 @@ export const hasDatabase = Boolean(env.TEST_OWNER_DATABASE_URL);
 export function owner(): postgres.Sql {
   return postgres(env.TEST_OWNER_DATABASE_URL, { max: 1, fetch_types: false, onnotice: () => {} });
 }
+
+// The owner of the dedicated tenant database (TENANCY.md).
+export const hasDedicatedDatabase = Boolean(env.TEST_OWNER_DEDICATED_DATABASE_URL);
+
+export function dedicatedOwner(): postgres.Sql {
+  return postgres(env.TEST_OWNER_DEDICATED_DATABASE_URL, { max: 1, fetch_types: false, onnotice: () => {} });
+}
