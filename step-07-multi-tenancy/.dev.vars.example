@@ -16,6 +16,12 @@ APP_ROLE_PASSWORD=replace-me-with-at-least-32-random-characters
 # tests: stockroom_app (with the password above) on the same direct host.
 CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://stockroom_app:same-as-APP_ROLE_PASSWORD@ep-your-endpoint.region.aws.neon.tech/neondb?sslmode=require
 
+# The dedicated tenant database (TENANCY.md): tenant_dedicated_1 on the same
+# branch. The owner, for npm run db:migrate:all and the tests...
+DATABASE_URL_DEDICATED_1=postgresql://neondb_owner:password@ep-your-endpoint.region.aws.neon.tech/tenant_dedicated_1?sslmode=require
+# ...and what the HYPERDRIVE_DEDICATED_1 binding connects to locally.
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1=postgresql://stockroom_app:same-as-APP_ROLE_PASSWORD@ep-your-endpoint.region.aws.neon.tech/tenant_dedicated_1?sslmode=require
+
 # Better Auth signs cookies and the OAuth query with this, and encrypts the
 # token-signing key stored in D1. Make one the same way as above.
 # In production, set it with: npx wrangler secret put BETTER_AUTH_SECRET

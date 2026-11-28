@@ -18,6 +18,7 @@ const NO_DATABASE = "postgresql://not-configured:not-configured@localhost:5432/n
 // applied. Setting the placeholder here lets a fresh clone (or a grader) run
 // `npm test`: the offline tests run and the database tests are skipped.
 process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE ??= NO_DATABASE;
+process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1 ??= NO_DATABASE;
 
 // Tests run inside the real Workers runtime (workerd), using the same
 // wrangler.jsonc as `wrangler dev` and `wrangler deploy`.
@@ -31,6 +32,9 @@ export default defineConfig({
         // so the tests see what the deployed server sees.
         hyperdrives: {
           HYPERDRIVE: process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE ?? NO_DATABASE,
+          // The dedicated tenant database (tenant_dedicated_1 on step-07-dev).
+          HYPERDRIVE_DEDICATED_1:
+            process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1 ?? NO_DATABASE,
         },
         bindings: {
           // A test-only secret, so the auth tests never depend on .dev.vars.
@@ -39,6 +43,7 @@ export default defineConfig({
           // do (seeding a test company) and for reading the staging tables.
           // Only tests get it; the Worker never does.
           TEST_OWNER_DATABASE_URL: process.env.DATABASE_URL ?? "",
+          TEST_OWNER_DEDICATED_DATABASE_URL: process.env.DATABASE_URL_DEDICATED_1 ?? "",
           // The D1 schema, read here in Node and applied in test/setup.ts.
           TEST_MIGRATIONS: await readD1Migrations("./auth-migrations"),
         },

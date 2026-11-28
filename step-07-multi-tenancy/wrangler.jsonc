@@ -33,8 +33,19 @@
   // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE from .dev.vars instead.
   "hyperdrive": [
     {
+      // The shared database: every shared-tier company (TENANCY.md).
       "binding": "HYPERDRIVE",
       "id": "b1484c9c88894b0a82a7f36c5dc5c93e"
+    },
+    {
+      // A dedicated database for one enterprise company: tenant_dedicated_1 on
+      // the step-07 branch, again as stockroom_app with caching off. The tenant
+      // catalog in D1 (auth-migrations/0003_tenants.sql) sends that company
+      // here. Create it like the one above, with /tenant_dedicated_1 in place
+      // of /neondb in the connection string. Locally it connects to
+      // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1.
+      "binding": "HYPERDRIVE_DEDICATED_1",
+      "id": "f3fa272ace9d4e0eb6583871f02fef60"
     }
   ],
   "observability": {

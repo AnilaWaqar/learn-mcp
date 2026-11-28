@@ -1,8 +1,14 @@
-// Applies the numbered SQL files in db/migrations/ to the Neon database in
-// DATABASE_URL, in order, each one exactly once. Run it with
-//   npm run db:migrate                                         (step-07-dev)
-//   node --env-file=.dev.vars.step-07 scripts/migrate.ts       (step-07)
+// Applies the numbered SQL files in db/migrations/ to the Neon databases, in
+// order, each one exactly once per database. Run it with
+//   npm run db:migrate                                           shared database, step-07-dev
+//   npm run db:migrate:all                                       EVERY tenant database, step-07-dev
+//   node --env-file=.dev.vars.step-07 scripts/migrate.ts --all   every tenant database, step-07
 // It connects as the owner role, the only role allowed to change tables.
+//
+// Every tenant database (TENANCY.md) gets the same migrations: the shared one
+// in DATABASE_URL and each dedicated one in DATABASE_URL_DEDICATED_<name>.
+// With --all it migrates them one after another and stops at the first
+// failure, so no database is left ahead of the code.
 //
 // How it stays safe:
 // - Files are named 0001_name.sql, 0002_name.sql, ... and run in that order.
@@ -70,12 +76,22 @@ async function applyOne(sql: postgres.Sql, name: string): Promise<"applied" | "s
   });
 }
 
-async function main(): Promise<void> {
-  const url = process.env.DATABASE_URL;
-  if (!url) {
+// Every tenant database's owner connection string, shared first.
+function tenantDatabases(all: boolean): [name: string, url: string][] {
+  const shared = process.env.DATABASE_URL;
+  if (!shared) {
     throw new Error("DATABASE_URL is not set. Put the owner's Neon connection string in .dev.vars.");
   }
+  const found: [string, string][] = [["DATABASE_URL", shared]];
+  if (all) {
+    for (const [name, url] of Object.entries(process.env).sort(([a], [b]) => a.localeCompare(b))) {
+      if (/^DATABASE_URL_DEDICATED_[A-Z0-9_]+$/.test(name) && url) found.push([name, url]);
+    }
+  }
+  return found;
+}
 
+async function migrate(url: string): Promise<void> {
   // One connection, quietly: Postgres prints a NOTICE for "already exists".
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
@@ -107,6 +123,17 @@ async function main(): Promise<void> {
   } finally {
     await sql.end();
   }
+}
+
+async function main(): Promise<void> {
+  const databases = tenantDatabases(process.argv.includes("--all"));
+  for (const [name, url] of databases) {
+    console.log(`
+== ${name}`);
+    await migrate(url);
+  }
+  if (databases.length > 1) console.log(`
+All ${databases.length} tenant databases are up to date.`);
 }
 
 main().catch((error: unknown) => {

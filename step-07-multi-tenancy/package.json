@@ -14,6 +14,7 @@
     "auth:migrate:local": "wrangler d1 migrations apply AUTH_DB --local",
     "auth:migrate:remote": "wrangler d1 migrations apply AUTH_DB --remote",
     "db:migrate": "node --env-file=.dev.vars scripts/migrate.ts",
+    "db:migrate:all": "node --env-file=.dev.vars scripts/migrate.ts --all",
     "db:query": "node --env-file=.dev.vars scripts/sql.ts",
     "db:seed": "node --env-file=.dev.vars scripts/seed.ts",
     "db:app-role": "node --env-file=.dev.vars scripts/app-role.ts"
