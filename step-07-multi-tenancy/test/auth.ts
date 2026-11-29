@@ -7,7 +7,7 @@ import { exports } from "cloudflare:workers";
 
 export const ORIGIN = "http://localhost";
 export const RESOURCE = `${ORIGIN}/mcp`;
-const REDIRECT_URI = "https://client.example/callback";
+export const REDIRECT_URI = "https://client.example/callback";
 
 export interface ConnectedUser {
   token: string;
@@ -62,19 +62,19 @@ export async function send(path: string, init: SendInit = {}, fetchWorker = runt
   return fetchWorker(request(path, init));
 }
 
-async function json<T>(response: Response, step: string): Promise<T> {
+export async function json<T>(response: Response, step: string): Promise<T> {
   const text = await response.text();
   if (!response.ok) throw new Error(`${step} failed: HTTP ${response.status} ${text}`);
   return JSON.parse(text) as T;
 }
 
-function base64url(bytes: ArrayBuffer | Uint8Array): string {
+export function base64url(bytes: ArrayBuffer | Uint8Array): string {
   const array = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   return btoa(String.fromCharCode(...array)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 // The session cookie Better Auth sets at sign-up, to send on the consent step.
-function sessionCookie(response: Response): string {
+export function sessionCookie(response: Response): string {
   return response.headers
     .getSetCookie()
     .map((cookie) => cookie.split(";")[0])

@@ -17,12 +17,14 @@
     "db:migrate:all": "node --env-file=.dev.vars scripts/migrate.ts --all",
     "db:query": "node --env-file=.dev.vars scripts/sql.ts",
     "db:seed": "node --env-file=.dev.vars scripts/seed.ts",
-    "db:app-role": "node --env-file=.dev.vars scripts/app-role.ts"
+    "db:app-role": "node --env-file=.dev.vars scripts/app-role.ts",
+    "sso:register": "node --env-file=.dev.vars.sso scripts/sso-register.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
     "@better-auth/core": "1.7.28",
     "@better-auth/mcp": "1.7.28",
+    "@better-auth/sso": "1.7.28",
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "0.34.1",
     "better-auth": "1.7.28",

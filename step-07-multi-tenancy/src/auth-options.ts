@@ -3,6 +3,7 @@
 // generator (scripts/auth-schema.ts) can load the same plugins and produce
 // the same tables the Worker uses.
 import { cimd } from "@better-auth/cimd";
+import { sso } from "@better-auth/sso";
 import { mcp } from "@better-auth/mcp";
 import type { BetterAuthOptions } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
@@ -37,10 +38,18 @@ const NO_COMPANIES: CompanyLookup = {
   isMember: async () => false,
 };
 
-export function sharedAuthOptions(origin: string, companies: CompanyLookup = NO_COMPANIES) {
+export function sharedAuthOptions(
+  origin: string,
+  companies: CompanyLookup = NO_COMPANIES,
+  // The origins of companies' identity providers (from SSO_TRUSTED_ORIGINS):
+  // the SSO plugin only fetches discovery documents, keys and tokens from
+  // origins listed here, so a provider can't point it anywhere else.
+  ssoTrustedOrigins: string[] = [],
+) {
   return {
     baseURL: origin,
     basePath: AUTH_BASE_PATH,
+    trustedOrigins: ssoTrustedOrigins,
 
     // Users sign in with an email and password. No email provider is set up
     // yet, so addresses aren't verified; a real client project would add
@@ -118,6 +127,15 @@ export function sharedAuthOptions(origin: string, companies: CompanyLookup = NO_
         },
         // The consent's reference (the company) becomes the token's org_id.
         customAccessTokenClaims: ({ referenceId }) => ({ [ORG_CLAIM]: referenceId }),
+      }),
+
+      // Per-company single sign-on (step 7, prompt 6). An admin links their
+      // company's own OIDC identity provider (Okta, Microsoft Entra ID...) to
+      // the company; its staff then sign in with their work account and land
+      // in that company as members. SSO only proves who they are: their role,
+      // and what they may do, still come from our membership table.
+      sso({
+        organizationProvisioning: { disabled: false, defaultRole: "member" },
       }),
 
       // Client ID Metadata Documents: the client's ID is a URL to its own

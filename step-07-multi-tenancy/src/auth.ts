@@ -26,11 +26,15 @@ export function createAuth(env: Env, origin: string) {
   }
 
   const auth = betterAuth({
-    ...sharedAuthOptions(origin, {
-      first: (userId) => firstCompanyId(env.AUTH_DB, userId),
-      count: (userId) => countCompanies(env.AUTH_DB, userId),
-      isMember: (userId, orgId) => isMember(env.AUTH_DB, userId, orgId),
-    }),
+    ...sharedAuthOptions(
+      origin,
+      {
+        first: (userId) => firstCompanyId(env.AUTH_DB, userId),
+        count: (userId) => countCompanies(env.AUTH_DB, userId),
+        isMember: (userId, orgId) => isMember(env.AUTH_DB, userId, orgId),
+      },
+      ssoTrustedOrigins(env),
+    ),
     // Better Auth talks to D1 directly when given the binding.
     database: env.AUTH_DB,
     secret,
@@ -40,7 +44,12 @@ export function createAuth(env: Env, origin: string) {
         create: {
           // Every user belongs to a company. A brand-new user gets a personal
           // one, with themselves as its admin (creatorRole in auth-options.ts).
-          after: async (user) => {
+          // Except someone whose first sign-in is through their company's SSO:
+          // the SSO plugin adds them to that company as a member right after
+          // this, and a personal company too would put them in two companies
+          // (and in front of the company picker) from day one.
+          after: async (user, context) => {
+            if (context?.path?.startsWith("/sso/")) return;
             await auth.api.createOrganization({
               body: {
                 name: `${user.name}'s company`,
@@ -66,3 +75,13 @@ export function createAuth(env: Env, origin: string) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+// SSO_TRUSTED_ORIGINS (a wrangler var): the identity providers' origins,
+// separated by commas, e.g. "https://dev-123.okta.com". Only https origins.
+function ssoTrustedOrigins(env: Env): string[] {
+  const raw = env.SSO_TRUSTED_ORIGINS ?? "";
+  return raw
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin));
+}

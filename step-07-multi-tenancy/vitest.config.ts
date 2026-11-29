@@ -39,6 +39,8 @@ export default defineConfig({
         bindings: {
           // A test-only secret, so the auth tests never depend on .dev.vars.
           BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters-long",
+          // The fake identity provider test/sso.test.ts plays.
+          SSO_TRUSTED_ORIGINS: "https://idp.test",
           // The owner role, for test setup the Worker's role isn't allowed to
           // do (seeding a test company) and for reading the staging tables.
           // Only tests get it; the Worker never does.

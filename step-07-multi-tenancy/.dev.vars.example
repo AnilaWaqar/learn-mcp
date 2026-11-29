@@ -26,3 +26,21 @@ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1=postgresql:
 # token-signing key stored in D1. Make one the same way as above.
 # In production, set it with: npx wrangler secret put BETTER_AUTH_SECRET
 BETTER_AUTH_SECRET=replace-me-with-at-least-32-random-characters
+
+# ---------------------------------------------------------------------------
+# Optional, per-company SSO (TENANCY.md). These go in a SEPARATE file,
+# .dev.vars.sso (never committed), read by npm run sso:register.
+#
+# SSO_SERVER_URL=https://learn-mcp-step-07.your-subdomain.workers.dev
+# An admin of the company whose staff will sign in with SSO, and their password:
+# SSO_ADMIN_EMAIL=admin@example.com
+# SSO_ADMIN_PASSWORD=replace-me
+# Optional: the company to link (default: the admin's first company):
+# SSO_ORGANIZATION_ID=
+# The identity provider: a short name, its issuer URL, its staff's email domain:
+# SSO_PROVIDER_ID=acme-okta
+# SSO_ISSUER=https://dev-12345.okta.com
+# SSO_DOMAIN=acme.example
+# The OIDC app you created in the identity provider for this server:
+# SSO_CLIENT_ID=replace-me
+# SSO_CLIENT_SECRET=replace-me

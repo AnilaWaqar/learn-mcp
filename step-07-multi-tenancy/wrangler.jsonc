@@ -61,6 +61,13 @@
       "id": "9131e170b5304ae8a56292541caedfff"
     }
   ],
+  "vars": {
+    // Per-company SSO (TENANCY.md): the origins of the identity providers that
+    // companies have linked, separated by commas, e.g.
+    // "https://dev-12345.okta.com". The SSO plugin talks only to these.
+    // Empty means no company uses SSO yet.
+    "SSO_TRUSTED_ORIGINS": ""
+  },
   "observability": {
     "enabled": true
   }

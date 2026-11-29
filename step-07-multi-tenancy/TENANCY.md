@@ -97,6 +97,21 @@ Tests: `test/router.test.ts` checks the router, the catalog rules and, through `
 
 Tests: `test/company.test.ts`.
 
+## Per-company single sign-on (prompt 6, optional)
+
+**What it does.** A company admin links their company's own OIDC identity provider (Okta, Microsoft Entra ID, Google Workspace...) to the company with Better Auth's SSO plugin (`npm run sso:register`, which calls `/api/auth/sso/register` as that admin; Better Auth refuses anyone who isn't an admin of that company). The provider is tied to the company (`organizationId`) and to an email domain. When someone connects the server from Claude or ChatGPT, the sign-in page offers "Sign in with your company account (SSO)": Better Auth finds the provider from their email's domain, sends them to it, checks the ID token it returns (signature against the provider's published keys, issuer, audience), and brings them back into the same OAuth request. The plugin's `organizationProvisioning` adds a first-time SSO user to the company as a **member**, and our `user.create` hook gives them no personal company, so they land in that company and nowhere else. Admins can promote them later.
+
+**SSO proves who someone is, not what they may do.** The token still carries one company, chosen at sign-in, and every request still re-reads membership and role from D1. Removing an SSO user from the company with `remove_member` locks them out on their next call, even though their identity provider would still sign them in.
+
+**How it differs from step 4's SSO prompt.** Step 4's optional prompt added SSO to *sign people in*: a provider not tied to any company, after which every new user got their own personal company, as with a password. Here the provider belongs to one company, so signing in through it *decides which company you join*, and only that company's admin can link it. The server also only talks to providers whose origin is listed in `SSO_TRUSTED_ORIGINS`, so a provider's settings can't make it fetch from anywhere else.
+
+**When someone belongs to two companies:**
+
+- *Staff who first signed in with SSO and are later added to another company* (with `invite_member`) belong to both. Each time they connect they see the company picker, and each token speaks for the one company they chose. Tested.
+- *Someone who already has a password account with the same email* is **not** linked to the SSO identity automatically: the sign-in fails with "account not linked", and their account and companies are untouched. Otherwise any identity provider could claim anyone's email and walk into their account. To bring them in, an admin adds them with `invite_member` (they keep signing in with their password and pick the company), or the company proves it owns the email domain with the plugin's `domainVerification` option (a DNS record), after which Better Auth trusts that provider to link accounts. Tested.
+
+**Trying it for real** needs a test identity provider (for example a free Okta developer account). The automated tests use a fake OIDC provider (`test/sso.test.ts`): its discovery document, its keys and its token endpoint, with the real Worker, Better Auth and MCP tools around it. They also check that a forged ID token is refused, and that an outsider or a plain member can't link a provider.
+
 ## Test results
 
 *(Filled in by prompt 7.)*

@@ -82,6 +82,14 @@ export function signInPage(): Response {
     <button type="submit" id="submit">Sign in</button>
   </form>
   <p><button type="button" class="secondary" id="toggle">New here? Create an account</button></p>
+  <p><button type="button" class="secondary" id="sso-toggle">Sign in with your company account (SSO)</button></p>
+  <form id="sso-form" hidden>
+    <p>If your company has linked its own sign-in, enter your work email and you'll be sent to it.</p>
+    <label for="sso-email">Work email</label>
+    <input id="sso-email" name="email" type="email" autocomplete="email" required maxlength="254">
+    <p class="error" id="sso-error" role="alert"></p>
+    <button type="submit">Continue with SSO</button>
+  </form>
 </main>`,
   );
 }
@@ -180,6 +188,43 @@ function signIn() {
   });
 }
 
+// Single sign-on: Better Auth finds the company's identity provider from the
+// email's domain and answers with its sign-in URL. After the provider signs
+// the user in, Better Auth comes back to /oauth2/authorize with this same
+// request, and the connection carries on (company picker if needed, consent).
+function signInWithSso() {
+  const form = document.getElementById("sso-form");
+  document.getElementById("sso-toggle").addEventListener("click", () => {
+    form.hidden = !form.hidden;
+    document.getElementById("form").hidden = !form.hidden;
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const error = document.getElementById("sso-error");
+    error.textContent = "";
+    try {
+      const response = await fetch(AUTH + "/sign-in/sso", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: form.email.value.trim(),
+          callbackURL: AUTH + "/oauth2/authorize?" + oauthQuery,
+          errorCallbackURL: location.pathname + location.search,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || typeof data.url !== "string") {
+        throw new Error(data.message || "Your company hasn't set up single sign-on here. Sign in with your password instead.");
+      }
+      // The identity provider's own sign-in page.
+      location.assign(data.url);
+    } catch (problem) {
+      error.textContent = problem.message;
+    }
+  });
+}
+
 async function consent() {
   const params = new URLSearchParams(location.search);
   const clientId = params.get("client_id") || "";
@@ -253,7 +298,10 @@ async function chooseCompany() {
 }
 
 const current = document.querySelector("main")?.dataset.page;
-if (current === "sign-in") signIn();
+if (current === "sign-in") {
+  signIn();
+  signInWithSso();
+}
 if (current === "choose-company") chooseCompany();
 if (current === "consent") consent();
 `;
