@@ -60,6 +60,17 @@ const NO_DATA_HINT =
   "Your company has no sales data yet. Ask whoever runs this server to load the sample data into your company " +
   "(npm run db:seed in the server project).";
 
+// A list_orders cursor belongs to the person and company that got it (book
+// lesson 18.12, rule 4). The cursor the model sees is "<owner>.<position>":
+// the owner part is a short hash of the company and user, so a cursor from
+// another connection is refused instead of quietly paging through the
+// caller's own orders. It's a label, not a secret: row-level security would
+// still keep another company's rows out even if someone forged it.
+async function cursorOwner(tenant: Pick<TenantContext, "orgId" | "userId">): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${tenant.orgId}:${tenant.userId}`));
+  return Array.from(new Uint8Array(digest).slice(0, 8), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export function registerSalesTools(server: McpServer, inTenant: TenantRunner, tenant: TenantContext): void {
   // Every tool runs its queries through inTenant: one transaction in the
   // company's own database (shared or dedicated, picked by the tenant router)
@@ -273,9 +284,17 @@ export function registerSalesTools(server: McpServer, inTenant: TenantRunner, te
       annotations: { title: "List orders", ...READ_ONLY },
     },
     async ({ from, to, customer_email, product, limit, cursor }) => {
-      const after = cursor ? decodeCursor(cursor) : null;
+      const owner = await cursorOwner(tenant);
+      const [cursorOwnerPart, position] = cursor?.includes(".") ? cursor.split(".", 2) : [null, cursor];
+      const after = position ? decodeCursor(position) : null;
       if (cursor && !after) {
         return toolError("That cursor isn't one list_orders made. Call list_orders without a cursor to start again.");
+      }
+      if (cursor && cursorOwnerPart !== owner) {
+        return toolError(
+          "That cursor came from another connection (a different person or company), so it can't be used here. " +
+            "Call list_orders without a cursor to start from the newest order.",
+        );
       }
       return withDatabase("list_orders", "Try again in a moment.", async () => {
         const page = await inTenant((tx) =>
@@ -287,6 +306,8 @@ export function registerSalesTools(server: McpServer, inTenant: TenantRunner, te
             after,
           ),
         );
+        // Seal the next page's cursor to this person and company.
+        if (page.nextCursor) page.nextCursor = `${owner}.${page.nextCursor}`;
         const filtered = Boolean(from || to || customer_email || product);
         let text: string;
         if (page.orders.length > 0) {

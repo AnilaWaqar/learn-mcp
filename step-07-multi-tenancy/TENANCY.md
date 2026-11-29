@@ -52,7 +52,7 @@ Every place below must take the company from the tenant context built from the t
 | `describe_schema` | Neon catalog and row counts | `forTenant(caller.orgId)` + RLS | Goes through the tenant router (prompt 4) |
 | `answer_business_question` | Sales rows | same | same |
 | `compare_designs` | Staging and business tables | same; the staging table `staging.flat_sales` has no RLS, so it relies on `WHERE org_id` | same. Add RLS to the staging table, or keep it owner-only, so it doesn't rely on a filter alone |
-| `list_orders` | Orders, paged | same | The cursor gets the company and user sealed into it, and a cursor from another company or person is refused (book 18.12, rule 4) |
+| `list_orders` | Orders, paged | same | **Built in prompt 7.** The cursor is `<owner>.<position>`, where the owner part is a short hash of the company and user. A cursor from another company or person is refused (book 18.12, rule 4) |
 | `get_sales_summary` | Sales rows | same | Router (prompt 4) |
 | `create_order` | Inserts orders and items | same; RLS `WITH CHECK` refuses another company's `org_id` | Router (prompt 4) |
 | `list_company_members` (admin) | D1 `member` + `user` | `caller.orgId`, admin role checked per request | Unchanged; joined by `list_my_companies`, `invite_member`, `remove_member` (**built in prompt 5**) |
@@ -114,4 +114,29 @@ Tests: `test/company.test.ts`.
 
 ## Test results
 
-*(Filled in by prompt 7.)*
+Run on 2026-11-29 with `npm test` against the step-07-dev branch (the shared database and `tenant_dedicated_1`): **179 tests in 16 files, all passing.** Without `.dev.vars` (a fresh clone, or a grader), 85 run offline and the 94 that need a database are skipped.
+
+### The cross-tenant suite (`tests/tenancy/`, 26 tests)
+
+Two companies: **Alice's**, on the shared tier, with the demo sales and USD settings, and **Bob's**, on the dedicated tier in its own database, with its own products, customer, orders SO-7001 and SO-7002, and EUR settings. Every value is unique to one company, so a leak shows up as a marker in the wrong reply. Each attempt runs in both directions, Alice at Bob and Bob at Alice.
+
+| Attempt | Result |
+| --- | --- |
+| Every tool (all 12; a coverage test fails if one is added without an attempt), with the other company's order number, customer email, product name and admin email | **Refused or empty.** None of the other company's values appeared in any reply. No order was created in the other company, its admin is still its admin, and nobody from the other company ever wrote its settings. |
+| A guessed order number (`order_id: "SO-7001"`) | **Refused.** No tool takes an order ID, and every tool refuses fields it doesn't know. |
+| The other company's `list_orders` cursor | **Refused:** "That cursor came from another connection". |
+| Resource URIs (`stockroom://orgs/<bob>/orders/SO-7001`, `notes://<bob>/note-1`, `ui://...`) and a guessed prompt name | **Refused:** "Method not found". This server offers no resources or prompts yet. |
+| A KV key: naming one in a tool call, or building one from a part like `x:org:<bob>:settings` | **Refused.** No tool takes a key, and the encoded part stays inside Alice's prefix. Every key in KV starts with `org:<company>:`, and an update clears only its own company's entry. |
+| A query with its `WHERE` clause removed, on all six company tables, in each tier's database | **Only the caller's rows.** RLS alone kept each company to its own rows. With no company set, 0 rows. |
+| A router bug: Alice's query sent to Bob's database | **0 rows.** RLS is the second line of defence. |
+| Writing a row that names the other company | **Refused** by row-level security (`WITH CHECK`). |
+| Switching to a company the user doesn't belong to: a token naming it, an edited token, choosing it at sign-in, `list_my_companies`, reconnecting | **Refused:** 403 for the token; 401 for the edited token (its signature breaks); Better Auth won't make the company active; it isn't listed; reconnecting lands in the user's own company. |
+| Access after removal, in each tier: a member connects into the company, reads its orders, and is removed | **Refused on the very next call** with the same token (403, "no longer a member") for `tools/list`, `list_orders` and `get_company_settings`. |
+
+### The rest of the suite, by area
+
+- `test/tenant.test.ts`: the tenant context, the key and name helpers, a removed member, a demoted admin, and every tool refusing `org_id`, `orgId`, `user_id` and `company`.
+- `test/router.test.ts`: shared and dedicated routing, the catalog's own checks, and each company's data and new orders landing only in its own database.
+- `test/company.test.ts`: settings and their cache, members, and the company picker.
+- `test/sso.test.ts`: per-company SSO against a fake identity provider.
+- `test/tenant-matrix.test.ts` (from step 6): the three-layer data matrix and its planted bugs.

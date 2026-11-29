@@ -225,7 +225,7 @@ describe.skipIf(!hasDatabase)("list_orders", () => {
       const reply = await call(alice, "list_orders", { limit: 50, ...(cursor && { cursor }) });
       const text = (reply.result?.content as { text: string }[])[0]!.text;
       for (const match of text.matchAll(/^- (SO-\d+) on /gm)) seen.add(match[1]!);
-      cursor = text.match(/cursor: "([A-Za-z0-9_-]+)"/)?.[1];
+      cursor = text.match(/cursor: "([A-Za-z0-9_.-]+)"/)?.[1];
       pages++;
     } while (cursor && pages < 10);
     expect(pages).toBe(4);
