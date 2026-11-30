@@ -1,5 +1,7 @@
 # Step 03 notes: resources and prompts
 
+**Live server:** https://learn-mcp-step-03.anilawaqar101.workers.dev/mcp
+
 The step 02 notes server, now offering its notes all three MCP ways: as **tools** (the model calls them), as **resources** at `note://{id}` (the user or app attaches them) and through one **prompt**, `summarize_notes` (the user picks it).
 
 ## How it fits together
@@ -98,6 +100,24 @@ npm.cmd run typecheck
 All 6 live tests passed against the deployed server: pagination, category filter, read, create, delete and input validation. There were 8 notes before the run and 8 after.
 
 **Known behaviour:** the Workers KV list is eventually consistent. A new note can take about 60 seconds to appear in `list_notes`, and a deleted note can keep appearing for about 60 seconds. `get_note` by ID is up to date at once.
+
+## Testing in Claude and ChatGPT
+
+Connected the live URL above as a custom connector, with the step 02 connector turned off so the two servers' identical tool names didn't mix.
+
+| Client | Attach a note as a resource | Run `summarize_notes` |
+| --- | --- | --- |
+| claude.ai (Chat, not Code) | Works: **+** → the connector → a note | Works: **+** → the connector → `summarize_notes`, category `todo` |
+| ChatGPT (custom MCP server) | Not offered: ChatGPT read the note with the `get_note` **tool** instead | Not offered |
+| MCP Inspector | Works: `resources/read` of `note://note_0mwx1xwpb06bc` | Works: `completion/complete` for the category, then `prompts/get` |
+
+**How I know ChatGPT only uses tools** (2026-11-30, `wrangler tail` while ChatGPT connected and read a note): it sent `server/discover`, `tools/list` and then `tools/call` for `get_note`. It never sent `resources/list`, `resources/read`, `prompts/list` or `prompts/get`, so it has no way to attach a resource or pick a prompt. The Inspector, connecting to the same URL, listed tools, prompts and resource templates straight away. So this is a ChatGPT limitation, not a server problem, and the checklist allows the MCP Inspector in its place.
+
+Screenshots in this folder:
+
+- `claude.png`: a note attached as a resource and read, then `summarize_notes` run for `todo`
+- `chatgpt.png`: ChatGPT reading the same note (through the `get_note` tool)
+- `inspector.png`: the note read as a resource, and `summarize_notes` with category `todo`, with the protocol messages (`resources/read`, `completion/complete`, `prompts/get`) on the right
 
 ## Things I learned
 
