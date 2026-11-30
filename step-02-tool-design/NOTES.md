@@ -1,5 +1,7 @@
 # Step 02 notes: a notes server with well-designed tools
 
+**Live server:** https://learn-mcp-step-02.anilawaqar101.workers.dev/mcp
+
 The step 01 server, rebuilt as a notes server with four tools: `list_notes`, `get_note`, `create_note` and `delete_note`. The notes are stored in Workers KV, and the tools are designed for the model: clear descriptions, tight schemas, structured output, accurate annotations and recoverable errors.
 
 ## How it fits together
