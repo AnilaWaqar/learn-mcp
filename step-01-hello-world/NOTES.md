@@ -1,5 +1,7 @@
 # Step 01 notes: running, testing and deploying
 
+**Live server:** https://learn-mcp-step-01.anilawaqar101.workers.dev/mcp
+
 A minimal remote MCP server on Cloudflare Workers. It serves Streamable HTTP at `/mcp` with two read-only tools, `greet` and `get_time`, and no auth.
 
 ## How it fits together
