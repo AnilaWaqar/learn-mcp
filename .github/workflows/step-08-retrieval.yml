@@ -1,0 +1,46 @@
+# Step 08: type-check, the offline tests, and the retrieval question set
+# (evals/retrieval.json) on every push or pull request that touches step 08.
+#
+# CI has no database and no Cloudflare login, so:
+# - the tests that need Neon are skipped (they run locally with .dev.vars);
+# - the question set runs with the offline test embedder (EMBEDDINGS=test),
+#   and the job FAILS if found-in-the-top-three or correct abstentions drop
+#   below the baseline in evals/baseline.json.
+# No secrets are used. bge-m3's own numbers are checked locally with
+# `npm run eval:retrieval` (see step-08-semantic-search-pgvector/NOTES.md).
+name: step-08 retrieval
+
+on:
+  push:
+    paths:
+      - "step-08-semantic-search-pgvector/**"
+      - ".github/workflows/step-08-retrieval.yml"
+  pull_request:
+    paths:
+      - "step-08-semantic-search-pgvector/**"
+      - ".github/workflows/step-08-retrieval.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-08-semantic-search-pgvector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-08-semantic-search-pgvector/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Tests (offline; the database tests are skipped without .dev.vars)
+        run: npm test
+      - name: Retrieval question set, test embedder
+        run: npm run eval:retrieval
+        env:
+          EMBEDDINGS: test
