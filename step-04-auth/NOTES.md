@@ -1,5 +1,7 @@
 # Step 04 notes: sign-in with Better Auth and D1
 
+**Live server:** https://learn-mcp-step-04.anilawaqar101.workers.dev/mcp
+
 The notes server from step 03, now behind OAuth sign-in. When you add it as a connector, Claude or ChatGPT sends you to a sign-in page, you sign in (or create an account) with your email and password, and you allow the app to use your notes. From then on every request carries a token that says who you are and which company you're in. Each user sees only their own notes, and an admin-only `list_company_members` tool shows a role check at work.
 
 ## How it fits together
