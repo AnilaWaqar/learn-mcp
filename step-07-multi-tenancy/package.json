@@ -9,7 +9,7 @@
     "deploy": "wrangler deploy",
     "cf-typegen": "wrangler types",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
+    "typecheck": "wrangler types && tsc --noEmit && tsc --noEmit -p test",
     "auth:schema": "auth generate --config scripts/auth-schema.ts --output scripts/schema.generated.sql",
     "auth:migrate:local": "wrangler d1 migrations apply AUTH_DB --local",
     "auth:migrate:remote": "wrangler d1 migrations apply AUTH_DB --remote",
@@ -36,8 +36,9 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.9.2",
+    "@types/node": "24.19.4",
     "auth": "1.7.28",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vitest": "4.1.12",
     "wrangler": "4.168.0"
   }

@@ -130,3 +130,14 @@ npm.cmd run typecheck
 ```
 
 `npm.cmd test` needs `.dev.vars` for the step-07-dev branch (see `.dev.vars.example`). Without it, the 85 offline tests run and the 94 that need a database are skipped.
+
+## Brought in line with AGENTS.md (2026-12-01)
+
+While starting step 08 I checked the stack against AGENTS.md and found step 07 behind it. Fixed here too:
+
+- **TypeScript 7.** `typescript` 5.9.3 → **7.0.2** (pinned; type-checking only, Wrangler still bundles with esbuild).
+- **`@types/node`** added (24.19.4, pinned).
+- **`npm run typecheck`** now runs `wrangler types && tsc --noEmit && tsc --noEmit -p test`, so the generated `Env` types can't go stale. Regenerating `worker-configuration.d.ts` changed nothing, and it holds variable names only, no values.
+- **A critical advisory in `cross-spawn`** 7.0.x (command injection on Windows when spawning batch files, GHSA-ghv9-86vm-4v8m), pulled in by `@modelcontextprotocol/client` through `agents`. `npm audit fix` moved it to 7.1.2 in the lockfile; `npm audit` now finds 0 vulnerabilities.
+
+After the change: `npm run typecheck` passes, and `npm test` runs **179 tests in 16 files, all passing** on `step-07-dev`. The deployed Worker wasn't redeployed: none of this changes what Wrangler bundles. TypeScript and `@types/node` are type-checking only, and `cross-spawn` is used by the MCP client package for starting local processes, which the Worker never does.
