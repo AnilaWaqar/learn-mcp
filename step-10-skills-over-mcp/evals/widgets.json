@@ -1,0 +1,29 @@
+{
+  "about": "Which screen should each request produce? User prompts for step 09's three widgets (several each), plus near misses that must pick a different tool and no widget. `tool` is the tool the model should call, `widget` the screen that tool shows (null for none), and `arguments` the arguments it should send: structured values (dates, emails, product names, group_by, question) exactly, while free-text values (find_products' description, search_sales_policy's question) are an example of the user's own words. The dates are in 2025, where the demo data is. test/widget-routing.test.ts checks that every entry is a valid call to a real tool and, for the read-only ones, that the server answers it; whether a model actually picks these tools is checked by hand in Claude and ChatGPT (prompt 7), and automatically from step 17.",
+  "prompts": [
+    { "prompt": "Show me our latest orders.", "tool": "list_orders", "widget": "ordersTable", "arguments": {}, "why": "Individual orders, newest first. Not answer_business_question's recent_orders: list_orders has the table." },
+    { "prompt": "What did sara.malik@example.com order?", "tool": "list_orders", "widget": "ordersTable", "arguments": { "customer_email": "sara.malik@example.com" }, "why": "One customer's orders, filtered by email." },
+    { "prompt": "Which orders in March 2025 included a Desk lamp?", "tool": "list_orders", "widget": "ordersTable", "arguments": { "from": "2025-03-01", "to": "2025-03-31", "product": "Desk lamp" }, "why": "Orders filtered by a date range and a product." },
+    { "prompt": "List every order from the first week of December 2025.", "tool": "list_orders", "widget": "ordersTable", "arguments": { "from": "2025-12-01", "to": "2025-12-07" }, "why": "A date range of individual orders." },
+    { "prompt": "Pull up chen.wei@example.com's orders so I can sort them by total.", "tool": "list_orders", "widget": "ordersTable", "arguments": { "customer_email": "chen.wei@example.com" }, "why": "Sorting is something the table does; the model doesn't sort." },
+
+    { "prompt": "How much did we sell each month in 2025?", "tool": "get_sales_summary", "widget": "salesChart", "arguments": { "group_by": "month", "from": "2025-01-01", "to": "2025-12-31" }, "why": "A total per month: a trend." },
+    { "prompt": "Chart our revenue over time.", "tool": "get_sales_summary", "widget": "salesChart", "arguments": { "group_by": "month" }, "why": "Asks for a chart of a trend." },
+    { "prompt": "Which 5 products sold best?", "tool": "get_sales_summary", "widget": "salesChart", "arguments": { "group_by": "product", "limit": 5 }, "why": "A ranking of products by revenue. Not answer_business_question's top_products: get_sales_summary has the chart." },
+    { "prompt": "Who are our top customers by revenue?", "tool": "get_sales_summary", "widget": "salesChart", "arguments": { "group_by": "customer" }, "why": "A ranking of customers." },
+    { "prompt": "Compare product revenue for the second half of 2025.", "tool": "get_sales_summary", "widget": "salesChart", "arguments": { "group_by": "product", "from": "2025-07-01", "to": "2025-12-31" }, "why": "Totals per product over a range." },
+
+    { "prompt": "Open the order form.", "tool": "open_order_form", "widget": "orderForm", "arguments": {}, "why": "Names the form." },
+    { "prompt": "I want to put in a new order.", "tool": "open_order_form", "widget": "orderForm", "arguments": {}, "why": "Wants to place an order but hasn't said for whom or what." },
+    { "prompt": "Let me build an order for a customer, I'll pick the products myself.", "tool": "open_order_form", "widget": "orderForm", "arguments": {}, "why": "The user fills it in." },
+    { "prompt": "I need to enter an order but I'm not sure of the exact product names.", "tool": "open_order_form", "widget": "orderForm", "arguments": {}, "why": "The form's picker shows every product with its price." },
+
+    { "prompt": "Order 2 Desk lamps and 1 Notebook A5 for sara.malik@example.com.", "tool": "create_order", "widget": null, "arguments": { "customer_email": "sara.malik@example.com", "lines": [{ "product": "Desk lamp", "quantity": 2 }, { "product": "Notebook A5", "quantity": 1 }] }, "why": "Near miss for the form: the customer and products are already said, so the order is created directly." },
+    { "prompt": "Which product category brings in the most revenue?", "tool": "answer_business_question", "widget": null, "arguments": { "question": "revenue_by_category" }, "why": "Near miss for the chart: get_sales_summary has no category grouping." },
+    { "prompt": "On which day of the week do we sell the most?", "tool": "answer_business_question", "widget": null, "arguments": { "question": "sales_by_weekday" }, "why": "Near miss for the chart: a weekday breakdown is one of the ten questions." },
+    { "prompt": "What's our average order value?", "tool": "answer_business_question", "widget": null, "arguments": { "question": "average_order_value" }, "why": "Near miss for both: one number about orders, not a list and not a ranking." },
+    { "prompt": "Do we sell anything to raise my laptop screen?", "tool": "find_products", "widget": null, "arguments": { "description": "something to raise my laptop screen" }, "why": "Near miss for the form: a catalog question, not an order." },
+    { "prompt": "How is the orders table designed?", "tool": "describe_schema", "widget": null, "arguments": { "table": "orders" }, "why": "Near miss for the orders table: 'table' here means the database table." },
+    { "prompt": "Can I give a new client 15% off?", "tool": "search_sales_policy", "widget": null, "arguments": { "question": "Can I give a new client 15% off?" }, "why": "A policy question, not sales data." }
+  ]
+}
