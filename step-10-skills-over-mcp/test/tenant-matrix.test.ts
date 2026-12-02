@@ -296,7 +296,11 @@ async function applicationFilterProblems(queries: QueryUnderTest[]): Promise<str
 describe.skipIf(!hasDatabase)("layer 3: the code's own filters, even without row-level security", () => {
   it("filters every query to the caller's company by itself", async () => {
     expect(await applicationFilterProblems(REAL_QUERIES)).toEqual([]);
-  });
+    // 15 queries as Alice, each in its own transaction, one after another. Alone
+    // it takes a few seconds, but with the whole suite hitting Neon at once it
+    // once passed vitest's 30-second limit (step 10, prompt 6), so it gets
+    // more time. A leak would still fail it.
+  }, 90_000);
 });
 
 // ---------------------------------------------------------------------------

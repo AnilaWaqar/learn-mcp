@@ -17,6 +17,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { SkillsExtension, skillEntry, type Skill, type SkillSource } from "@modelcontextprotocol/server/ext/skills";
 import monthlySalesReviewSkill from "./skills/monthly-sales-review/SKILL.md";
+import salesPolicyAnswersSkill from "./skills/sales-policy-answers/SKILL.md";
 
 // Shared skills: the same for every company, so they must never hold any
 // company's data. Each skill's files are keyed by their path in the skill's
@@ -24,6 +25,7 @@ import monthlySalesReviewSkill from "./skills/monthly-sales-review/SKILL.md";
 // to match.
 const SHARED_SKILLS: Record<string, Record<string, string>> = {
   "monthly-sales-review": { "SKILL.md": monthlySalesReviewSkill },
+  "sales-policy-answers": { "SKILL.md": salesPolicyAnswersSkill },
 };
 
 const SKILL_BASE_URI = "skill://";

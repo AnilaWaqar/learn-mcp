@@ -33,7 +33,11 @@ describe.skipIf(!canRun)("skills across companies", () => {
   it("lists the shared skill and a playbook for both companies", async () => {
     for (const user of [companies.alice, companies.bob]) {
       const skills = (await rpc(user, "skills/list")).result?.skills as { uri: string }[];
-      expect(skills.map((skill) => skill.uri).sort()).toEqual([PLAYBOOK_URI, "skill://monthly-sales-review/SKILL.md"]);
+      expect(skills.map((skill) => skill.uri).sort()).toEqual([
+        PLAYBOOK_URI,
+        "skill://monthly-sales-review/SKILL.md",
+        "skill://sales-policy-answers/SKILL.md",
+      ]);
     }
   });
 

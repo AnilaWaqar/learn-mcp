@@ -3,7 +3,7 @@ name: monthly-sales-review
 description: Prepare a monthly sales review for the signed-in company. Compares one month with the month before, using get_sales_summary charts and a list_orders table of the month's orders, then writes a short narrative with two or three recommendations. Use when the user asks for a monthly sales review, a month-end report, "how did we do last month?" or a month-over-month comparison.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   server: learn-mcp-step-10
 ---
 
@@ -21,7 +21,13 @@ Use this skill to give a sales manager a short, evidence-based review of one mon
 
 ## 2. Get the company's settings
 
-Call `get_company_settings`. It gives the currency (write every amount in it) and the sales threshold (an order at or above it is a large sale). If the company has no settings yet, carry on without them and mention that in the caveats.
+Call `get_company_settings`. It gives:
+
+- the currency: write every amount in it;
+- the sales threshold: an order at or above it is a large sale;
+- the month the fiscal year starts: if the user says "this fiscal year" or "this quarter", count from that month, not from January.
+
+If the company has no settings yet, carry on without them and mention that in the caveats.
 
 ## 3. Pull the numbers
 

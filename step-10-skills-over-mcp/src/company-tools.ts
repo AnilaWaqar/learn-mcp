@@ -166,9 +166,8 @@ export function registerCompanyTools(server: McpServer, deps: CompanyToolDeps, t
     {
       title: "Get company settings",
       description:
-        "Get your company's settings: the currency its amounts are in, the month its fiscal year starts, and " +
-        "the order value it counts as a large sale. Use them when you report sales: amounts are in this " +
-        "currency, and 'this fiscal year' starts in this month.",
+        "Get your company's settings: the currency its amounts are in, the month its fiscal year starts " +
+        "(1 = January), and the order value at or above which an order counts as a large sale.",
       inputSchema: z.strictObject({}),
       outputSchema: settingsShape,
       annotations: { title: "Get company settings", ...READ_ONLY },

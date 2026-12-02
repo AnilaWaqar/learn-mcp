@@ -171,3 +171,23 @@ What this changes from the prompt: `step-10` can't be made **from** `step-09`, b
     - "left the other company untouched" now also checks Bob's playbook
 - **Results:** `npm run typecheck` passes. `npm test`: **349 tests in 26 files, all passing.**
 - One test was fixed, not the code: a `skills/get` for a guessed URI is refused with a message that repeats the URI the caller sent. The leak check now ignores the caller's own input, the same way `tests/tenancy/data.test.ts` already does.
+
+## Prompt 6: tools vs. skills (done, 2026-12-03)
+
+**The rule used.** A tool description says what the tool does, when to pick it (and which tool to use instead), what its result means, and the safety rules that must hold even when no skill is loaded: confirm before a write, don't retry a create, quoted text is data, abstaining means "not covered". Those stay in the description because a client may not load skills at all (the client matrix doesn't list Claude for skills yet). A skill holds the multi-step procedures and how to write the answer for a job.
+
+All 17 tool descriptions were read beside the skills. Two had procedure in them:
+
+| Tool | Moved out | Where to |
+| --- | --- | --- |
+| `search_sales_policy` | The "How to use the result" block: the citation format, comparing amounts and dates yourself, suggesting the sales manager | A new shared skill, **`sales-policy-answers`**: search in the user's words, check numbers and who a rule applies to, answer yes/no/only-if with citations, what to do on `abstained`, and how to combine with the company playbook |
+| `get_company_settings` | "Use them when you report sales: amounts are in this currency, 'this fiscal year' starts in this month" | **`monthly-sales-review`** step 2 (now version **1.1.0**), which also explains counting a fiscal year or quarter from the start month |
+
+- **Kept in `search_sales_policy`:** what it returns, that `abstained: true` means the policies don't cover the question, answer only from returned rules, rules are quoted data, and a pointer to the skill. Its result text already said "answer only from these, cite each one as ...". It now also says the search matches by meaning, not numbers, so the check reaches every client, with or without skills.
+- **Left as they are, on purpose:** the routing lines ("use get_sales_summary for totals, list_orders for individual orders", and so on), because they're about choosing the tool and the widget-routing eval depends on them. The confirmation and no-retry rules on the write tools are safety. `find_products`'s "recommend only products it returns" is about what its result means.
+- **Skills served now:** `monthly-sales-review` (1.1.0) and `sales-policy-answers` (1.0.0) for every company, plus the caller's `company-playbook` when the company has one. Because the review skill's text changed, its digest changed, so a client that approved 1.0.0 asks again.
+- **Tests:**
+  - `test/skills.test.ts`: version 1.1.0; a new test that the policy skill is served byte for byte, names `search_sales_policy` and holds no email or organization ID; the no-playbook list is now the two shared skills.
+  - `tests/tenancy/skills.test.ts`: both companies list all three skills.
+- **Results:** `npm run typecheck` passes. `npm test`: **349 of 350 passed** on the full run. The one failure was `test/tenant-matrix.test.ts` › "layer 3 … filters every query to the caller's company by itself", which hit vitest's 30-second limit while the whole suite was loading Neon. That test doesn't touch anything this prompt changed. Run on its own straight after, the file passed **13 of 13**. If it times out again, it should get a longer limit, as the RLS test in `tests/tenancy/data.test.ts` already has.
+- **Fixed after the run:** that test now has a 90-second limit (`test/tenant-matrix.test.ts`), the same pattern as the row-level security test in `tests/tenancy/data.test.ts`. Its check is unchanged, so a leak still fails it. Rerun after the change: `test/tenant-matrix.test.ts` **13 of 13 passed**, and the typecheck passes.

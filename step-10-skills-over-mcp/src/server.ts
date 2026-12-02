@@ -30,8 +30,9 @@ export function createServer(tenant: TenantContext, origin: string): McpServer {
   // Search by meaning: bge-m3 through the AI binding, or the offline test
   // embedder when EMBEDDINGS is "test" (the tests set it).
   registerSearchTools(server, inTenant, tenant, embedderFor(env));
-  // Skills over MCP: the shared monthly-sales-review skill (src/skills/) and
-  // the caller's own company-playbook skill, built from their company's row.
+  // Skills over MCP: the shared skills (monthly-sales-review and
+  // sales-policy-answers, in src/skills/) and the caller's own
+  // company-playbook skill, built from their company's row.
   registerSkills(server, async () => {
     const playbook = await getPlaybook(env.CACHE, inTenant, tenant);
     return playbook ? renderPlaybookSkill(playbook) : null;

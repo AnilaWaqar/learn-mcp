@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import monthlySalesReviewSkill from "../src/skills/monthly-sales-review/SKILL.md";
+import salesPolicyAnswersSkill from "../src/skills/sales-policy-answers/SKILL.md";
 import { connectUser, type ConnectedUser } from "./auth";
 import { bearer, mcpRequest, readReply, toolCall, type JsonRpcResponse } from "./mcp";
 import { hasDatabase, owner } from "./owner";
@@ -13,6 +14,7 @@ import { hasDatabase, owner } from "./owner";
 const SKILLS_EXTENSION = "io.modelcontextprotocol/skills";
 const SHARED_URI = "skill://monthly-sales-review/SKILL.md";
 const PLAYBOOK_URI = "skill://company-playbook/SKILL.md";
+const SHARED_URIS = [SHARED_URI, "skill://sales-policy-answers/SKILL.md"];
 
 interface SkillEntry {
   uri: string;
@@ -69,7 +71,7 @@ describe("Skills over MCP, as a client sees it", () => {
     const review = skills.find((skill) => skill.uri === SHARED_URI);
     expect(review?.frontmatter.name).toBe("monthly-sales-review");
     expect(review?.frontmatter.description).toMatch(/monthly sales review/i);
-    expect(review?.frontmatter.metadata?.version).toBe("1.0.0");
+    expect(review?.frontmatter.metadata?.version).toBe("1.1.0");
     // The list carries names and descriptions, not the instructions themselves.
     expect(JSON.stringify(reply.result)).not.toContain("## 3. Pull the numbers");
   });
@@ -106,6 +108,17 @@ describe("Skills over MCP, as a client sees it", () => {
     expect(monthlySalesReviewSkill).not.toMatch(/org_id|orgId/);
   });
 
+  it("serves the shared sales-policy-answers skill, which only uses company-scoped tools", async () => {
+    const uri = "skill://sales-policy-answers/SKILL.md";
+    const skill = (await rpc(alice, "skills/get", { uri })).result?.skill as SkillEntry;
+    expect(skill.frontmatter.name).toBe("sales-policy-answers");
+    const read = await rpc(alice, "resources/read", { uri }, { "Mcp-Name": uri });
+    expect((read.result?.contents as { text: string }[])[0]!.text).toBe(salesPolicyAnswersSkill);
+    expect(salesPolicyAnswersSkill).toContain("search_sales_policy");
+    expect(salesPolicyAnswersSkill).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+    expect(salesPolicyAnswersSkill).not.toMatch(/org_id|orgId/);
+  });
+
   it("answers -32602 for a skill it doesn't serve", async () => {
     const reply = await rpc(alice, "skills/get", { uri: "skill://no-such-skill/SKILL.md" });
     expect(reply.error?.code).toBe(-32602);
@@ -129,7 +142,7 @@ describe.skipIf(!hasDatabase)("the company-playbook skill", () => {
 
   it("isn't served to a company that has no playbook yet", async () => {
     const skills = (await rpc(alice, "skills/list")).result?.skills as SkillEntry[];
-    expect(skills.map((skill) => skill.uri)).toEqual([SHARED_URI]);
+    expect(skills.map((skill) => skill.uri).sort()).toEqual(SHARED_URIS);
     expect((await rpc(alice, "skills/get", { uri: PLAYBOOK_URI })).error?.code).toBe(-32602);
   });
 
