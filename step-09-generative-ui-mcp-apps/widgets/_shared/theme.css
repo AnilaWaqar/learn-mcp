@@ -1,0 +1,79 @@
+/* Styles every widget shares. Colours and fonts come from the HOST, through
+   the standard MCP Apps style variables (--color-text-primary and so on),
+   which useHostStyles() copies onto the page. The second value in each var()
+   is a fallback for a host that sends none. data-theme="dark" is set from the
+   host's theme, so the fallbacks follow light and dark too. */
+
+:root {
+  color-scheme: light dark;
+  --w-bg: var(--color-background-primary, #ffffff);
+  --w-bg-muted: var(--color-background-secondary, #f5f5f4);
+  --w-text: var(--color-text-primary, #1c1917);
+  --w-text-muted: var(--color-text-secondary, #57534e);
+  --w-border: var(--color-border-primary, #d6d3d1);
+  --w-accent: var(--color-text-info, #1d4ed8);
+  --w-danger: var(--color-text-danger, #b91c1c);
+  --w-success: var(--color-text-success, #15803d);
+  --w-radius: var(--border-radius-md, 8px);
+  --w-font: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --w-font-size: var(--font-text-sm-size, 14px);
+}
+
+[data-theme="dark"] {
+  --w-bg: var(--color-background-primary, #1c1917);
+  --w-bg-muted: var(--color-background-secondary, #292524);
+  --w-text: var(--color-text-primary, #f5f5f4);
+  --w-text-muted: var(--color-text-secondary, #a8a29e);
+  --w-border: var(--color-border-primary, #44403c);
+  --w-accent: var(--color-text-info, #93c5fd);
+  --w-danger: var(--color-text-danger, #fca5a5);
+  --w-success: var(--color-text-success, #86efac);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: transparent;
+  color: var(--w-text);
+  font-family: var(--w-font);
+  font-size: var(--w-font-size);
+  line-height: 1.45;
+}
+
+.widget {
+  padding: 12px;
+}
+
+.muted {
+  color: var(--w-text-muted);
+}
+
+.error {
+  color: var(--w-danger);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--w-bg-muted);
+  border: 1px solid var(--w-border);
+  border-radius: var(--w-radius);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--w-accent);
+  outline-offset: 2px;
+}
