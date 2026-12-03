@@ -479,7 +479,9 @@ export function registerSalesTools(server: McpServer, inTenant: TenantRunner, te
         "list_orders for the customer first. Use exact customer emails and product names (get_sales_summary lists " +
         "them). Use this when the user has already said the customer and the products, e.g. 'order 2 Desk lamps for " +
         "sara.malik@example.com'; if they want to fill the order in themselves, or haven't said what to order, use " +
-        "open_order_form instead.",
+        "open_order_form instead. If the order's total will be at or above the company's large-sale threshold " +
+        "(get_company_settings), tell the user before calling it that the company's sign-off steps apply (they're " +
+        "in the company-playbook skill), and confirm they have the sign-off.",
       inputSchema: z.strictObject({
         customer_email: z
           .email({ error: "customer_email must be the customer's email address, e.g. sara.malik@example.com." })

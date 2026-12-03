@@ -192,6 +192,15 @@ All 17 tool descriptions were read beside the skills. Two had procedure in them:
 - **Results:** `npm run typecheck` passes. `npm test`: **349 of 350 passed** on the full run. The one failure was `test/tenant-matrix.test.ts` › "layer 3 … filters every query to the caller's company by itself", which hit vitest's 30-second limit while the whole suite was loading Neon. That test doesn't touch anything this prompt changed. Run on its own straight after, the file passed **13 of 13**. If it times out again, it should get a longer limit, as the RLS test in `tests/tenancy/data.test.ts` already has.
 - **Fixed after the run:** that test now has a 90-second limit (`test/tenant-matrix.test.ts`), the same pattern as the row-level security test in `tests/tenancy/data.test.ts`. Its check is unchanged, so a leak still fails it. Rerun after the change: `test/tenant-matrix.test.ts` **13 of 13 passed**, and the typecheck passes.
 
+### Prompt 6, updated wording (2026-12-03)
+
+After a fork sync, prompt 6 now reads: keep in each tool description what the tool does and any rule that must hold on every call (limits, units, when to confirm), because a client that doesn't load the skill still sees the descriptions. Two rules had moved only into skills, so I put them back in the descriptions:
+
+- **`search_sales_policy`:** compare each rule's amounts, percentages and dates with the user's case yourself (the search matches by meaning, not numbers), and cite every rule as "<document title>, line <n>" with the line number from the result, not a number inside the rule's text. ChatGPT, which never loads skills, cited "rules 1 and 2" in S1 instead of the document and line, which is evidence the rule must be in the description.
+- **`create_order`:** if the order's total will be at or above the large-sale threshold (`get_company_settings`), tell the user before calling it that the company's sign-off steps apply (in the `company-playbook` skill) and confirm they have the sign-off.
+
+The procedures stay in the skills (`sales-policy-answers`, `monthly-sales-review`, `company-playbook`). Results: `npm run typecheck` passes; `npm test` **351 of 351 passed** (26 files). Redeployed, version `0d6e87f4`. Claude and ChatGPT pick up the new descriptions when they next refresh the connector's tools.
+
 ## Prompt 7: deploy and the test checklist
 
 ### Deploy (2026-12-03)
