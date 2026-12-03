@@ -322,5 +322,5 @@ Claude ran these in the browser pane in the Claude app, with the user signed in 
 
 After the tests:
 
-- Save `claude.png` and `chatgpt.png` in this folder: a monthly review or a playbook answer in each, with anything private cropped out.
+- Save `claude.png` and `chatgpt.png` in this folder: a monthly review or a playbook answer in each, with anything private cropped out. **Done (2026-12-03):** `claude.png` = S2 "Loaded skill monthly-sales-review" above S5 "Loaded skill company-playbook" with Bob's own term; `chatgpt.png` = S4 in ChatGPT, the confirmation and "Allow ChatGPT to use step-10-skills-over-mcp?" card beside "Successfully updated" (ChatGPT uses the tools but not the skills; see "ChatGPT (Alice), 2026-12-03"). Inspector screenshots are in `screenshots/inspector/`.
 - Record the project defence, because step 10 ends a milestone.
