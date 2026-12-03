@@ -351,3 +351,12 @@ npm.cmd run db:query -- db/queries/normalized_checks.sql
 | `roles.test.ts` | Step 04's role checks: admin-only tool, demotion and removal counted on the very next request |
 | `oauth.test.ts`, `security.test.ts`, `factory.test.ts` | Step 04's sign-in, security review and per-request server, unchanged |
 | `db.test.ts`, `flat-sales.test.ts`, `sales-schema.test.ts` | The connection, the spreadsheet's anomalies and the normalized schema |
+
+### Screenshots retaken (2026-12-03)
+
+The first `claude.png` and `chatgpt.png` were blank images, so I retook both with the same prompt: "explain my sales database schema in plain words, then tell me which customer has spent the most in total".
+
+- `claude.png`: Claude ("Used sales data step 5") explains the 5 tables, `org_id` and `unit_price`, and names the top spender, Hina Raza (Karachi), 3,635.30 over 15 orders.
+- `chatgpt.png`: ChatGPT ("@learn-mcp-step-05", "Explained schema and computed top customers by spending") gives the same 5 tables and the same top 10, with Hina Raza first at 3,635.30.
+- ChatGPT now signs in with a second step 05 account (a "+chatgpt" alias of my email), because I no longer had the first account's password. Its company was seeded with `scripts/seed.ts` on the `step-05` branch (5 categories, 14 products, 12 customers, 167 orders, 333 order items), so both apps show the same numbers from two different companies.
+- The full-size captures are in `screenshots/`.

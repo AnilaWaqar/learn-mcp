@@ -339,3 +339,12 @@ npm.cmd run typecheck
 `npm.cmd test` runs 98 tests (including the data matrix), all passing on repeated runs. The database tests use `.dev.vars` and are skipped without it: on a fresh clone with no `.dev.vars`, 44 run and pass and 54 are skipped. The tool tests seed their own test companies and delete them afterwards, so `step-06-dev` keeps only the demo company and mine.
 
 **A fix found later, while starting step 07:** at first, without `.dev.vars` the tests didn't skip, they **didn't start at all**. The test plugin reads the `HYPERDRIVE` binding from `wrangler.jsonc` and refuses to start unless `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` is set, and it checks that before the `hyperdrives` option in `vitest.config.ts` (which supplies a harmless placeholder) is applied. I never noticed, because my machine always had `.dev.vars`; a grader cloning the fork would have. `vitest.config.ts` now sets the placeholder itself when the variable is missing. I checked both ways: with `.dev.vars` moved aside, 44 pass and 54 skip; with it, all 98 pass.
+
+### Screenshots retaken (2026-12-03)
+
+The first `claude.png` and `chatgpt.png` were blank images, so I retook both.
+
+- `claude.png`: Claude ("Used learn-mcp-step-06") shows my 5 most recent orders, then the next 5 with `nextCursor`, and creates **SO-1168** for sara.malik@example.com (2 Desk lamps and 1 Monitor arm, 2 × 32 + 1 × 59 = **123**).
+- `chatgpt.png`: ChatGPT ("@learn-mcp-step-06") pages through the same orders (SO-1168 now on top), asks "Allow ChatGPT to use learn-mcp-step-06?" before the write, and after "Allow once" creates **SO-1169** for chen.wei@example.com (3 Notebook A5 and 1 Stapler, 3 × 4.50 + 1 × 9.50 = **23.00**).
+- Both apps now sign in with a new step 06 account (a "+step06" alias of my email), because I no longer had the first account's password. Its company was seeded with `scripts/seed.ts` on the `step-06` branch (167 orders), and I checked that it is the branch behind the `learn-mcp-step-06` Hyperdrive config (`ep-royal-tooth`). After the tests it holds 169 orders, ending SO-1169.
+- The full-size captures are in `screenshots/`.
