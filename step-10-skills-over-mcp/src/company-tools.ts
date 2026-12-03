@@ -62,13 +62,20 @@ const settingsShape = z.object({
 // One playbook item: a single short line of plain text. No line breaks and no
 // control or invisible formatting characters (such as right-to-left
 // overrides), so what an admin sees is exactly what the skill quotes.
+// The check is a refine, not .regex(): a regex becomes a JSON Schema
+// "pattern", and ChatGPT rejected the whole app over "\p{Cc}" (Unicode
+// property escapes aren't in every regex engine). A refine is checked by the
+// server only, so the published schema stays portable.
+const CONTROL_OR_FORMAT = /[\p{Cc}\p{Cf}]/u;
 const playbookItem = (what: string) =>
   z
     .string()
     .trim()
     .min(1, `${what} can't be empty.`)
     .max(PLAYBOOK_LIMITS.itemLength, `${what} can be at most ${PLAYBOOK_LIMITS.itemLength} characters.`)
-    .regex(/^[^\p{Cc}\p{Cf}]*$/u, `${what} must be one line of plain text, with no line breaks or control characters.`);
+    .refine((text) => !CONTROL_OR_FORMAT.test(text), {
+      error: `${what} must be one line of plain text, with no line breaks or control characters.`,
+    });
 
 const playbookShape = z.object({
   monthlyRevenueTarget: z.number().nullable(),

@@ -104,6 +104,14 @@ describe("the tools the model sees", () => {
     }
   });
 
+  it("publish only portable schemas: no Unicode property escapes in any pattern", async () => {
+    // ChatGPT refused the whole app ("Invalid MCP tool schema") over one
+    // pattern with \p{Cc}. Checks that need them run in the server (refine).
+    for (const tool of await listTools()) {
+      expect(JSON.stringify(tool.inputSchema), `${tool.name} has a \\p{...} pattern`).not.toMatch(/\\\\[pP]\{/);
+    }
+  });
+
   it("name every business question and comparison in their descriptions", async () => {
     const tools = await listTools();
     const answer = tools.find((tool) => tool.name === "answer_business_question")!;
