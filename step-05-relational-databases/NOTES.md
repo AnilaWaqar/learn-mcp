@@ -1,8 +1,10 @@
 # Step 05 notes: relational databases and normal forms with Neon
 
+**Live server:** https://learn-mcp-step-05.anilawaqar101.workers.dev/mcp
+
 The step 04 server, now with a real business database: Neon Postgres. Sign-in stays in D1; sales data goes to Neon.
 
-*(This file grows as the step is built. Done so far: README prompts 1 to 6.)*
+*(README prompts 1 to 7 are done: built, deployed and tested.)*
 
 ## Two databases, two jobs
 
