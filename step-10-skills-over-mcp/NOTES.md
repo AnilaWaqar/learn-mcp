@@ -333,3 +333,14 @@ After the tests:
 
 - Save `claude.png` and `chatgpt.png` in this folder: a monthly review or a playbook answer in each, with anything private cropped out. **Done (2026-12-03):** `claude.png` = S2 "Loaded skill monthly-sales-review" above S5 "Loaded skill company-playbook" with Bob's own term; `chatgpt.png` = S4 in ChatGPT, the confirmation and "Allow ChatGPT to use step-10-skills-over-mcp?" card beside "Successfully updated" (ChatGPT uses the tools but not the skills; see "ChatGPT (Alice), 2026-12-03"). Inspector screenshots are in `screenshots/inspector/`.
 - Record the project defence, because step 10 ends a milestone.
+
+## Reflection
+
+1. What I learned.
+   - A skill holds a multi-step procedure, and the server can serve it over MCP. Each company can get its own skill (company-playbook).
+   - A tool description must keep the rules that hold on every call, because ChatGPT doesn't load skills.
+2. What was hard, and how I got past it.
+   - Claude showed "Unknown skill", and then "Couldn't load skill", because it remembers the skill list from when the connector was added. Fix: always list company-playbook, then remove and re-add the connector.
+   - ChatGPT refused to update the whole app because of one regex pattern (`\p{Cc}`). Fix: replace it with `.refine()` and add a test.
+3. What I'll learn next on my own.
+   - How each client supports MCP extensions (the client matrix).
