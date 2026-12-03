@@ -24,7 +24,7 @@
     {
       "binding": "AUTH_DB",
       "database_name": "learn-mcp-step-10-auth",
-      "database_id": "<your-d1-database-id>",
+      "database_id": "c3ff069a-c9ec-4b63-aab5-4af46a733ef9",
       "migrations_dir": "auth-migrations"
     }
   ],
@@ -42,7 +42,7 @@
     {
       // The shared database: every shared-tier company (TENANCY.md).
       "binding": "HYPERDRIVE",
-      "id": "<your-hyperdrive-id>"
+      "id": "d8c408ffb6ed48f8a855ecf5472ca648"
     },
     {
       // A dedicated database for one enterprise company: tenant_dedicated_1 on
@@ -52,7 +52,7 @@
       // of /neondb in the connection string. Locally it connects to
       // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1.
       "binding": "HYPERDRIVE_DEDICATED_1",
-      "id": "<your-hyperdrive-dedicated-1-id>"
+      "id": "5fee49343e1e494dafa1afd07ed5a738"
     }
   ],
   // Workers KV: a cache of each company's settings, under keys that start with
@@ -65,7 +65,7 @@
   "kv_namespaces": [
     {
       "binding": "CACHE",
-      "id": "<your-kv-namespace-id>"
+      "id": "7c7faa3b53904b0ea780977ac38c0a29"
     }
   ],
   // Workers AI: the Worker embeds questions (and documents an admin adds) with

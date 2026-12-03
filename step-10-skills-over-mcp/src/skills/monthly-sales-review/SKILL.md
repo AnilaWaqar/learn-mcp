@@ -3,7 +3,7 @@ name: monthly-sales-review
 description: Prepare a monthly sales review for the signed-in company. Compares one month with the month before, using get_sales_summary charts and a list_orders table of the month's orders, then writes a short narrative with two or three recommendations. Use when the user asks for a monthly sales review, a month-end report, "how did we do last month?" or a month-over-month comparison.
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   server: learn-mcp-step-10
 ---
 
@@ -17,7 +17,7 @@ Use this skill to give a sales manager a short, evidence-based review of one mon
 - Work out two date ranges as `YYYY-MM-DD`:
   - **This month:** its first day to its last day.
   - **The month before:** the same for the previous calendar month.
-- If the company has a `company-playbook` skill, read it too. It holds the company's targets and sign-off steps for this review.
+- Read the `company-playbook` skill too. It holds the company's targets and sign-off steps for this review. If it says no playbook has been set yet, carry on without a target and say so under Caveats.
 
 ## 2. Get the company's settings
 

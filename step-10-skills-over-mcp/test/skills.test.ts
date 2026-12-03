@@ -71,7 +71,7 @@ describe("Skills over MCP, as a client sees it", () => {
     const review = skills.find((skill) => skill.uri === SHARED_URI);
     expect(review?.frontmatter.name).toBe("monthly-sales-review");
     expect(review?.frontmatter.description).toMatch(/monthly sales review/i);
-    expect(review?.frontmatter.metadata?.version).toBe("1.1.0");
+    expect(review?.frontmatter.metadata?.version).toBe("1.2.0");
     // The list carries names and descriptions, not the instructions themselves.
     expect(JSON.stringify(reply.result)).not.toContain("## 3. Pull the numbers");
   });
@@ -140,10 +140,17 @@ describe.skipIf(!hasDatabase)("the company-playbook skill", () => {
     return (skill.resources as { digest: string }[])[0]!.digest;
   }
 
-  it("isn't served to a company that has no playbook yet", async () => {
+  // Listed from the first connection, even before an admin sets it, because a
+  // client (Claude, as of 2026-12-03) keeps the skill list it saw on connecting
+  // and never learns of a skill added later. Only its digest changes after that.
+  it("is listed before a playbook is set, and says none has been set", async () => {
     const skills = (await rpc(alice, "skills/list")).result?.skills as SkillEntry[];
-    expect(skills.map((skill) => skill.uri).sort()).toEqual(SHARED_URIS);
-    expect((await rpc(alice, "skills/get", { uri: PLAYBOOK_URI })).error?.code).toBe(-32602);
+    expect(skills.map((skill) => skill.uri).sort()).toEqual([PLAYBOOK_URI, ...SHARED_URIS].sort());
+    const playbook = skills.find((skill) => skill.uri === PLAYBOOK_URI);
+    expect(playbook?.frontmatter.metadata?.version).toBe("not-set");
+    const text = await playbookText(alice);
+    expect(text).toContain("No playbook has been set yet");
+    expect(text).toContain("- Not set.");
   });
 
   it("appears once an admin sets it, with the company's own data", async () => {

@@ -16,6 +16,7 @@
 // **/*.md in wrangler.jsonc). Workers have no file system at run time.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { SkillsExtension, skillEntry, type Skill, type SkillSource } from "@modelcontextprotocol/server/ext/skills";
+import { safeErrorFields } from "./errors";
 import monthlySalesReviewSkill from "./skills/monthly-sales-review/SKILL.md";
 import salesPolicyAnswersSkill from "./skills/sales-policy-answers/SKILL.md";
 
@@ -46,11 +47,15 @@ function mimeTypeFor(uri: string): string {
   return uri.endsWith(".md") ? "text/markdown" : "text/plain";
 }
 
-// Builds the caller's company-playbook SKILL.md, or null when the company has
-// no playbook yet (then it gets no playbook skill rather than an empty one).
+// Builds the caller's company-playbook SKILL.md. Every company gets one, even
+// before an admin has set a playbook (then it says so), because clients such
+// as Claude keep their own copy of a connector's skill list and don't refresh
+// it often: a skill that only appeared later wasn't seen (step 10, prompt 7).
+// Listed from the first connection, only its content and digest change later,
+// and a changed digest is what makes the client ask for approval again.
 // server.ts passes one bound to the verified tenant, so this module never
 // sees, and never takes, a company ID.
-export type PlaybookSkillLoader = () => Promise<string | null>;
+export type PlaybookSkillLoader = () => Promise<string>;
 
 // Called by createServer for each request. The skills are built on the first
 // skills request and then reused for the rest of this request only: nothing
@@ -63,8 +68,15 @@ export function registerSkills(server: McpServer, loadPlaybookSkill: PlaybookSki
       // The per-company skill: one URI (skill://company-playbook/SKILL.md)
       // for every company, but its content is built from the caller's own
       // row, so reading it can only ever give the caller's playbook.
-      const playbook = await loadPlaybookSkill();
-      return playbook === null ? shared : [...shared, await serve("company-playbook", { "SKILL.md": playbook })];
+      try {
+        return [...shared, await serve("company-playbook", { "SKILL.md": await loadPlaybookSkill() })];
+      } catch (error) {
+        // The database or the cache failed. A skills list may be partial
+        // (spec), so the shared skills are still served rather than nothing;
+        // only the playbook is missing until the next request.
+        console.error("company-playbook skill unavailable", safeErrorFields(error));
+        return shared;
+      }
     })());
 
   const source: SkillSource = {

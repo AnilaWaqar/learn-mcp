@@ -33,10 +33,7 @@ export function createServer(tenant: TenantContext, origin: string): McpServer {
   // Skills over MCP: the shared skills (monthly-sales-review and
   // sales-policy-answers, in src/skills/) and the caller's own
   // company-playbook skill, built from their company's row.
-  registerSkills(server, async () => {
-    const playbook = await getPlaybook(env.CACHE, inTenant, tenant);
-    return playbook ? renderPlaybookSkill(playbook) : null;
-  });
+  registerSkills(server, async () => renderPlaybookSkill(await getPlaybook(env.CACHE, inTenant, tenant)));
   registerCompanyTools(
     server,
     {

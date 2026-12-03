@@ -4,7 +4,7 @@
 # committed), with the same DATABASE_URL and APP_ROLE_PASSWORD names.
 
 # The owner role (neondb_owner): runs migrations, the seed script and test
-# setup. Use the DIRECT host (no -pooler): Neon console > learn-mcp > Connect
+# setup. Use the DIRECT host (no -pooler): Neon console > learn-mcp-2 (step 10 onward, see NOTES.md) > Connect
 # > Branch: step-10-dev, with connection pooling switched off.
 DATABASE_URL=postgresql://neondb_owner:password@ep-your-endpoint.region.aws.neon.tech/neondb?sslmode=require
 

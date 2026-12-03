@@ -126,7 +126,7 @@ export function registerSearchTools(
         );
         const text =
           `abstained: false\nThe closest rules in your company's sales policies, best first. Answer only from these, ` +
-          `and cite each one you use as "<document title>, line <n>". The search matches by meaning, not by ` +
+          `and cite each one you use as "<document title>, line <n>" (the line in brackets, not the rule's own number). The search matches by meaning, not by ` +
           `numbers, so check the amounts, percentages and dates in each rule yourself:\n${lines.join("\n")}`;
         return {
           content: [{ type: "text" as const, text }],
