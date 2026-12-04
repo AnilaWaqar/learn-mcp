@@ -296,6 +296,13 @@ Screenshots in `screenshots/dashboard/`. How to look at them: **dash.cloudflare.
 3. `3-order-imports-producer-consumer.png`: the **Settings** tab shows the producer (Worker `learn-mcp-step-12`, plus HTTP Push) and the consumer (the same Worker). The batch size, retries and dead-letter queue are set in `wrangler.jsonc` (prompt 3). The **Messages** tab can list messages still waiting, and **Logs** shows the consumer's logs.
 4. `4-dlq-metrics-empty.png`: the **dead-letter queue**'s Metrics tab: 0 operations, 0 backlog. That is expected. The 6 bad rows were not failed *messages*: the consumer wrote them as `failed` rows and acked the message. A message lands in the DLQ only after 4 deliveries (`max_retries: 3`), when the database can't be reached at all. If messages ever show up here, the DLQ consumer in the same Worker marks the rows that were left as failed ("Couldn't be written after 4 tries…"), so `get_import_status` still reports them.
 
+### Fix after the tag: a slow test (2026-12-04)
+
+`test/imports.test.ts` › "never creates a duplicate order when the same message arrives twice, even at the same moment" started failing at the 30 s limit. It wasn't a code fault: with more time it passes in about 29.5 s.
+- **Why it's slow:** from this machine, a new connection to Neon takes about 2.6 s, and each query after that about 0.2 s. Every `tenantDatabase` call opens a new connection, and in the tests there's no Hyperdrive pool in front of Neon. This test makes 3 deliveries of about 5 calls each, about 15 connections. In production Hyperdrive keeps connections warm, so the server is not affected.
+- **Fix (test only):** the two database `describe` blocks now have `{ timeout: 90_000 }`, with a comment saying why. `npx vitest run test/imports.test.ts`: **25 of 25 passed**.
+- Found while doing step 13. The `step-12-done` tag stays on the earlier commit; this fix is a separate commit.
+
 ## Submission checklist (step 12)
 
 - [ ] Fork synced with the bootcamp repo: **not yet**. On 2026-12-04 `panaversity/learn-mcp` `main` had 3 commits the fork lacks (`b168d0a`, `401d202`, `2201172`: the new `docs/quratulain-zero-cost-ai-workflow.md` and small edits to `AGENTS.md`, `README.md`, two docs and step 17's README; nothing in step 12). The learner syncs with **Sync fork** on github.com, then **Fetch origin / Pull** in GitHub Desktop

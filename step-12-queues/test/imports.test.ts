@@ -187,7 +187,12 @@ async function addMember(user: ConnectedUser, orgId: string, role: "admin" | "me
   extraMembers.push({ userId: user.userId, orgId });
 }
 
-describe.skipIf(!hasDatabase)("the import consumer", () => {
+// Each tenantDatabase call opens a new connection. In the tests there's no
+// Hyperdrive pool in front of Neon, so each one costs a full TCP + TLS +
+// Postgres login (about 2.5 s from here), and a test with three deliveries
+// opens about fifteen. In production Hyperdrive keeps the connections warm.
+// So these get more than the 30 s default.
+describe.skipIf(!hasDatabase)("the import consumer", { timeout: 90_000 }, () => {
   it("writes good rows as orders on their own dates, fails bad rows with reasons, and finishes", async () => {
     const date = "2024-02-03";
     const { importId, messages } = await startImport(ivy, ivy.orgId, [
@@ -332,7 +337,7 @@ function errorText(reply: JsonRpcResponse): string {
   return (reply.result?.content as { text: string }[])[0]!.text;
 }
 
-describe.skipIf(!hasDatabase)("bulk_import_orders and get_import_status, through /mcp", () => {
+describe.skipIf(!hasDatabase)("bulk_import_orders and get_import_status, through /mcp", { timeout: 90_000 }, () => {
   it("start an import at once and report it finished, with the failed rows, once the queue has run", async () => {
     const date = "2024-03-01";
     const csv = [HEADER, `sara.malik@example.com,Desk lamp,2,${date}`, `chen.wei@example.com,Stapler,1,${date}`, `nobody@example.com,Stapler,1,${date}`].join("\n");
