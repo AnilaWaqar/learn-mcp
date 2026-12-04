@@ -1,0 +1,54 @@
+# Local secrets for step 12 go in .dev.vars (never committed). Copy this file
+# to .dev.vars and replace the placeholders. Everything here is for the Neon
+# step-12-dev branch; production values go in .dev.vars.step-12 (also never
+# committed), with the same DATABASE_URL and APP_ROLE_PASSWORD names.
+
+# The owner role (neondb_owner): runs migrations, the seed script and test
+# setup. Use the DIRECT host (no -pooler): Neon console > learn-mcp-2 (the second Neon project, used from step 10 on; see NOTES.md) > Connect
+# > Branch: step-12-dev, with connection pooling switched off.
+DATABASE_URL=postgresql://neondb_owner:password@ep-your-endpoint.region.aws.neon.tech/neondb?sslmode=require
+
+# The password `npm run db:app-role` gives the stockroom_app role. Make one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+APP_ROLE_PASSWORD=replace-me-with-at-least-32-random-characters
+
+# What the Worker's HYPERDRIVE binding connects to under wrangler dev and the
+# tests: stockroom_app (with the password above) on the same direct host.
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://stockroom_app:same-as-APP_ROLE_PASSWORD@ep-your-endpoint.region.aws.neon.tech/neondb?sslmode=require
+
+# The dedicated tenant database (TENANCY.md): tenant_dedicated_1 on the same
+# branch. The owner, for npm run db:migrate:all and the tests...
+DATABASE_URL_DEDICATED_1=postgresql://neondb_owner:password@ep-your-endpoint.region.aws.neon.tech/tenant_dedicated_1?sslmode=require
+# ...and what the HYPERDRIVE_DEDICATED_1 binding connects to locally.
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1=postgresql://stockroom_app:same-as-APP_ROLE_PASSWORD@ep-your-endpoint.region.aws.neon.tech/tenant_dedicated_1?sslmode=require
+
+# Better Auth signs cookies and the OAuth query with this, and encrypts the
+# token-signing key stored in D1. Make one the same way as above.
+# In production, set it with: npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-me-with-at-least-32-random-characters
+
+# Workers AI for npm run embed and npm run eval:retrieval. NOT NEEDED if you
+# have run `npx wrangler login`: the scripts then reach bge-m3 through that
+# login (scripts/embedder.ts). Only for a machine without it, such as CI: your
+# account id (from `npx wrangler whoami`) and a custom API token with
+# Account > Workers AI > Read and Edit, for this account only.
+# CLOUDFLARE_ACCOUNT_ID=your-account-id
+# CLOUDFLARE_API_TOKEN=replace-me
+
+# ---------------------------------------------------------------------------
+# Optional, per-company SSO (TENANCY.md). These go in a SEPARATE file,
+# .dev.vars.sso (never committed), read by npm run sso:register.
+#
+# SSO_SERVER_URL=https://learn-mcp-step-12.your-subdomain.workers.dev
+# An admin of the company whose staff will sign in with SSO, and their password:
+# SSO_ADMIN_EMAIL=admin@example.com
+# SSO_ADMIN_PASSWORD=replace-me
+# Optional: the company to link (default: the admin's first company):
+# SSO_ORGANIZATION_ID=
+# The identity provider: a short name, its issuer URL, its staff's email domain:
+# SSO_PROVIDER_ID=acme-okta
+# SSO_ISSUER=https://dev-12345.okta.com
+# SSO_DOMAIN=acme.example
+# The OIDC app you created in the identity provider for this server:
+# SSO_CLIENT_ID=replace-me
+# SSO_CLIENT_SECRET=replace-me
