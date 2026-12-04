@@ -1,0 +1,181 @@
+// Reads from Better Auth's tables in D1: who belongs to which company, and in
+// which role. These run on every MCP request, so a member who is removed or
+// demoted loses access on their very next call, not when their token expires.
+
+export type Role = "admin" | "member";
+
+export interface CompanyMember {
+  name: string;
+  email: string;
+  role: Role;
+  joinedAt: string;
+}
+
+// Better Auth stores a member's role as text, and one member can hold several
+// roles ("admin,member"). This step has two: an admin (or the owner, if one
+// is ever added) may manage the company; everyone else is a member.
+function toRole(stored: string): Role {
+  const roles = stored.split(",").map((role) => role.trim());
+  return roles.includes("admin") || roles.includes("owner") ? "admin" : "member";
+}
+
+// Dates are stored as ISO text or as milliseconds, depending on the driver.
+function toIsoDate(value: unknown): string {
+  const date = new Date(typeof value === "number" ? value : String(value));
+  return Number.isNaN(date.getTime()) ? String(value) : date.toISOString();
+}
+
+// Where a company's business data lives: shared tables, or its own database.
+export type Tier = "shared" | "dedicated";
+
+export interface Membership {
+  role: Role;
+  tier: Tier;
+  databaseBinding: string; // the Worker's Hyperdrive binding for that database
+}
+
+// The caller's role in one company and where that company's data lives, or
+// null if they aren't a member of it. One query: the tenant catalog
+// (auth-migrations/0003_tenants.sql) is joined in, so routing costs no extra
+// round trip. A company with no catalog row is on the shared tier.
+export async function findMembership(db: D1Database, userId: string, orgId: string): Promise<Membership | null> {
+  const row = await db
+    .prepare(
+      `SELECT m."role" AS role, t."tier" AS tier, t."database_binding" AS databaseBinding
+         FROM "member" m LEFT JOIN "tenants" t ON t."org_id" = m."organizationId"
+        WHERE m."userId" = ?1 AND m."organizationId" = ?2
+        LIMIT 1`,
+    )
+    .bind(userId, orgId)
+    .first<{ role: string; tier: Tier | null; databaseBinding: string | null }>();
+  if (!row) return null;
+  return {
+    role: toRole(row.role),
+    tier: row.tier ?? "shared",
+    databaseBinding: row.databaseBinding ?? "HYPERDRIVE",
+  };
+}
+
+// The company a user joined first. A new session starts in this company.
+export async function firstCompanyId(db: D1Database, userId: string): Promise<string | null> {
+  const row = await db
+    .prepare(`SELECT "organizationId" FROM "member" WHERE "userId" = ?1 ORDER BY "createdAt" LIMIT 1`)
+    .bind(userId)
+    .first<{ organizationId: string }>();
+  return row?.organizationId ?? null;
+}
+
+// Everyone in one company, oldest member first. Capped, so a big company
+// can't flood the model's context; step 6 adds paging to tools like this.
+export const MEMBER_LIST_LIMIT = 100;
+
+export async function listMembers(db: D1Database, orgId: string): Promise<CompanyMember[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT u."name" AS name, u."email" AS email, m."role" AS role, m."createdAt" AS joinedAt
+         FROM "member" m JOIN "user" u ON u."id" = m."userId"
+        WHERE m."organizationId" = ?1
+        ORDER BY m."createdAt"
+        LIMIT ?2`,
+    )
+    .bind(orgId, MEMBER_LIST_LIMIT)
+    .all<{ name: string; email: string; role: string; joinedAt: unknown }>();
+  return results.map((row) => ({
+    name: row.name,
+    email: row.email,
+    role: toRole(row.role),
+    joinedAt: toIsoDate(row.joinedAt),
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// The user's companies, for list_my_companies and the company picker that
+// appears at sign-in when someone belongs to more than one.
+
+export interface MyCompany {
+  orgId: string; // used by the server only; tools never show or accept it
+  name: string;
+  role: Role;
+}
+
+export async function listMyCompanies(db: D1Database, userId: string): Promise<MyCompany[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT o."id" AS orgId, o."name" AS name, m."role" AS role
+         FROM "member" m JOIN "organization" o ON o."id" = m."organizationId"
+        WHERE m."userId" = ?1
+        ORDER BY m."createdAt"
+        LIMIT ?2`,
+    )
+    .bind(userId, MEMBER_LIST_LIMIT)
+    .all<{ orgId: string; name: string; role: string }>();
+  return results.map((row) => ({ orgId: row.orgId, name: row.name, role: toRole(row.role) }));
+}
+
+// Where one company's data lives, from the tenant catalog alone (no member
+// needed). Background work uses it (step 12): when the person who started an
+// import has been removed, there's no membership left to read the tier from,
+// but the import must still be marked refused in the right database.
+export async function findCompanyTier(db: D1Database, orgId: string): Promise<Pick<Membership, "tier" | "databaseBinding">> {
+  const row = await db
+    .prepare(`SELECT "tier" AS tier, "database_binding" AS databaseBinding FROM "tenants" WHERE "org_id" = ?1 LIMIT 1`)
+    .bind(orgId)
+    .first<{ tier: Tier; databaseBinding: string }>();
+  return row ? { tier: row.tier, databaseBinding: row.databaseBinding } : { tier: "shared", databaseBinding: "HYPERDRIVE" };
+}
+
+export async function isMember(db: D1Database, userId: string, orgId: string): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT 1 AS one FROM "member" WHERE "userId" = ?1 AND "organizationId" = ?2 LIMIT 1`)
+    .bind(userId, orgId)
+    .first();
+  return row !== null;
+}
+
+export async function countCompanies(db: D1Database, userId: string): Promise<number> {
+  const row = await db
+    .prepare(`SELECT count(*) AS n FROM "member" WHERE "userId" = ?1`)
+    .bind(userId)
+    .first<{ n: number }>();
+  return Number(row?.n ?? 0);
+}
+
+// ---------------------------------------------------------------------------
+// For invite_member and remove_member.
+
+// A user account by email (emails are stored lower-case by Better Auth).
+export async function findUserIdByEmail(db: D1Database, email: string): Promise<string | null> {
+  const row = await db
+    .prepare(`SELECT "id" FROM "user" WHERE lower("email") = lower(?1) LIMIT 1`)
+    .bind(email)
+    .first<{ id: string }>();
+  return row?.id ?? null;
+}
+
+export interface CompanyMembership {
+  memberId: string;
+  userId: string;
+  role: Role;
+}
+
+// Someone's membership of ONE company, by their email.
+export async function findMemberByEmail(db: D1Database, orgId: string, email: string): Promise<CompanyMembership | null> {
+  const row = await db
+    .prepare(
+      `SELECT m."id" AS memberId, m."userId" AS userId, m."role" AS role
+         FROM "member" m JOIN "user" u ON u."id" = m."userId"
+        WHERE m."organizationId" = ?1 AND lower(u."email") = lower(?2)
+        LIMIT 1`,
+    )
+    .bind(orgId, email)
+    .first<{ memberId: string; userId: string; role: string }>();
+  return row ? { memberId: row.memberId, userId: row.userId, role: toRole(row.role) } : null;
+}
+
+export async function countAdmins(db: D1Database, orgId: string): Promise<number> {
+  const { results } = await db
+    .prepare(`SELECT "role" FROM "member" WHERE "organizationId" = ?1`)
+    .bind(orgId)
+    .all<{ role: string }>();
+  return results.filter((row) => toRole(row.role) === "admin").length;
+}

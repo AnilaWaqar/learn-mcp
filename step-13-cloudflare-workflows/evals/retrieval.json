@@ -1,0 +1,80 @@
+{
+  "about": "The retrieval question set (book lesson 19.16). Six questions per company: five the policies answer, in the user's own words rather than the rules' words, and one they don't, which must abstain. `expect` lists the document and line that must come back in the top three (any one of them counts), or is \"abstain\". Lines are counted in the policy file, title and blank lines included. Run with npm run eval:retrieval.",
+  "questions": [
+    {
+      "company": "harbor",
+      "question": "Can I take 15% off a quote for a regular customer without asking anyone?",
+      "expect": [{ "document": "discounts", "line": 5 }],
+      "why": "Rule 2: above 10% and up to 20% needs the sales manager's written approval. The search finds the rule; the model compares 15% with it."
+    },
+    {
+      "company": "harbor",
+      "question": "A brand-new client wants money off their very first purchase. How much can I give them?",
+      "expect": [{ "document": "discounts", "line": 7 }],
+      "why": "Rule 4: a new customer's first order gets at most 5% off."
+    },
+    {
+      "company": "harbor",
+      "question": "Someone unpacked a stapler and now wants to send it back. Can they?",
+      "expect": [{ "document": "returns", "line": 5 }],
+      "why": "Rule 2: opened items can be returned within 30 days with a 15% restocking fee. 'Unpacked' is not the rule's word."
+    },
+    {
+      "company": "harbor",
+      "question": "How many days does a business customer get to settle a bill?",
+      "expect": [{ "document": "credit-terms", "line": 4 }],
+      "why": "Rule 1: 30-day terms (NET30)."
+    },
+    {
+      "company": "harbor",
+      "question": "What happens when a client is slow paying us?",
+      "expect": [
+        { "document": "credit-terms", "line": 7 },
+        { "document": "credit-terms", "line": 8 }
+      ],
+      "why": "Rule 4 (account on hold after 15 days overdue) and rule 5 (interest) both answer it."
+    },
+    {
+      "company": "harbor",
+      "question": "Do we offer gift wrapping on orders?",
+      "expect": "abstain",
+      "why": "No policy mentions gift wrapping. Close to the domain on purpose: an obviously unrelated question is too easy."
+    },
+    {
+      "company": "summit",
+      "question": "Can I give a client 8% off without getting it approved?",
+      "expect": [{ "document": "discounts", "line": 5 }],
+      "why": "Rule 2: above 5% and up to 12% needs the commercial director's approval."
+    },
+    {
+      "company": "summit",
+      "question": "Is there any price cut for someone buying from us for the first time?",
+      "expect": [{ "document": "discounts", "line": 7 }],
+      "why": "Rule 4: new customers get no discount on their first order."
+    },
+    {
+      "company": "summit",
+      "question": "A customer opened the box and changed their mind. Can they bring it back?",
+      "expect": [{ "document": "returns", "line": 5 }],
+      "why": "Rule 2: opened items can't be returned unless faulty."
+    },
+    {
+      "company": "summit",
+      "question": "Will the customer get their money back on their card after a return?",
+      "expect": [{ "document": "returns", "line": 7 }],
+      "why": "Rule 4: refunds are a credit note against the next order, not cash."
+    },
+    {
+      "company": "summit",
+      "question": "Can a company we have never sold to before buy on account straight away?",
+      "expect": [{ "document": "credit-terms", "line": 5 }],
+      "why": "Rule 2: a new customer pays in advance for its first three orders."
+    },
+    {
+      "company": "summit",
+      "question": "Can staff work from home on Fridays?",
+      "expect": "abstain",
+      "why": "An HR question; the sales policies don't cover it."
+    }
+  ]
+}
