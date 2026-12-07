@@ -482,8 +482,8 @@ So in Claude the task path runs for real, not the fallback.
 
 ## Submission checklist (step 14)
 
-- [ ] Fork synced with the bootcamp repo: on 2026-12-08 upstream has 2 new commits (`62e9a64` add student guide, `2ad72a4` add generative ui video). They don't touch step 14's README. The learner syncs in github.com (**Sync fork**) and pulls in GitHub Desktop
-- [ ] All code in `step-14-tasks/` and pushed to the fork: the learner commits and pushes in GitHub Desktop
+- [x] Fork synced with the bootcamp repo: on 2026-12-08 the learner synced the fork on github.com (merge `7907e48`, bringing in `62e9a64` add student guide and `2ad72a4` add generative ui video) and it was pulled. They don't touch step 14's README
+- [x] All code in `step-14-tasks/` and pushed to the fork (commit `4505172`)
 - [x] No secrets committed: `.dev.vars` and `.dev.vars.step-14` are git-ignored; only `.dev.vars.example` is committed
 - [x] Deployed to the learner's own Cloudflare account; `/mcp` works (live URL at the top, version `7ab8d3d7`)
 - [x] **Tenant isolation:** `tasks/get`, `tasks/update` and `tasks/cancel` give another company's task id the same `-32602` "Task not found" as an unknown id, and `cancel_sales_report` gives "No report … in this company" (`test/report-tasks.test.ts`, plus the cross-tenant suite). Live: T7 in ChatGPT
@@ -493,7 +493,7 @@ So in Claude the task path runs for real, not the fallback.
 - [x] `claude.png` and `chatgpt.png` in this folder, each showing a report started, checked until it finished, approved and cancelled
 - [x] NOTES.md starts with the live `/mcp` URL
 - [x] Reflection: three lines in the learner's own words (below)
-- [ ] Tagged `step-14-done` and pushed: the learner does this in GitHub Desktop
+- [x] Tagged `step-14-done` and pushed (on `4505172`)
 - [ ] Submission form: filled once at the end (13 Dec 2026)
 
 ## Reflection
