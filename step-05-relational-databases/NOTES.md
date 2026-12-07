@@ -360,3 +360,9 @@ The first `claude.png` and `chatgpt.png` were blank images, so I retook both wit
 - `chatgpt.png`: ChatGPT ("@learn-mcp-step-05", "Explained schema and computed top customers by spending") gives the same 5 tables and the same top 10, with Hina Raza first at 3,635.30.
 - ChatGPT now signs in with a second step 05 account (a "+chatgpt" alias of my email), because I no longer had the first account's password. Its company was seeded with `scripts/seed.ts` on the `step-05` branch (5 categories, 14 products, 12 customers, 167 orders, 333 order items), so both apps show the same numbers from two different companies.
 - The full-size captures are in `screenshots/`.
+
+## Fixed later (2026-12-05): the nodejs_compat flag
+
+- **What was wrong:** this step's `wrangler.jsonc` had `"compatibility_flags": ["nodejs_compat"]`. That isn't needed: from 2026-08-04 on, Node.js compatibility is on by default, and this step's `compatibility_date` is 2026-11-01. The bootcamp's stack rule says to add no `nodejs_compat` flag.
+- **What changed:** I removed the flag, regenerated `worker-configuration.d.ts` with `wrangler types`, and ran the typecheck and the tests again: all pass. (Steps 2 and 5 each had one run where the first test timed out at 5 s while the runtime started; a second run passed in full.) Then I redeployed the Worker from the first Cloudflare account (`anilawaqar101`), where this step lives: version `0e7e59a6`, and the live `/mcp` answered `tools/list` again (steps 1 to 3 list their tools; steps 4 and 5 answer 401 without a token, as they should).
+- **The tag:** `step-05-done` still points to the original submission. This fix is in a later commit on `main`. I didn't move the tag, so the history stays as it was graded.

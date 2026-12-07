@@ -125,3 +125,9 @@ Screenshots in this folder:
 - **The SDK's `resources/list` doesn't page.** It ignores cursors, so the resource list is capped at 100 notes and points to `list_notes` for the rest.
 - **`completable()` goes inside `.optional()`.** The SDK unwraps the optional and looks for the completer on the inner schema; wrapped the other way round, `completion/complete` doesn't exist.
 - **Test the stream on one handler.** Reading a listen stream through the test runner's `exports.default` fails with "Cannot perform I/O on behalf of a different request". A real `wrangler dev` with two `curl`s delivered the notification fine, so the test calls the Worker module directly instead.
+
+## Fixed later (2026-12-05): the nodejs_compat flag
+
+- **What was wrong:** this step's `wrangler.jsonc` had `"compatibility_flags": ["nodejs_compat"]`. That isn't needed: from 2026-08-04 on, Node.js compatibility is on by default, and this step's `compatibility_date` is 2026-11-01. The bootcamp's stack rule says to add no `nodejs_compat` flag.
+- **What changed:** I removed the flag, regenerated `worker-configuration.d.ts` with `wrangler types`, and ran the typecheck and the tests again: all pass. (Steps 2 and 5 each had one run where the first test timed out at 5 s while the runtime started; a second run passed in full.) Then I redeployed the Worker from the first Cloudflare account (`anilawaqar101`), where this step lives: version `e9e16402`, and the live `/mcp` answered `tools/list` again (steps 1 to 3 list their tools; steps 4 and 5 answer 401 without a token, as they should).
+- **The tag:** `step-03-done` still points to the original submission. This fix is in a later commit on `main`. I didn't move the tag, so the history stays as it was graded.

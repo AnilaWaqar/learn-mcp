@@ -177,3 +177,9 @@ I reviewed the auth setup for token validation, redirect URIs, secret handling a
 - **Security defaults can depend on `NODE_ENV`.** Better Auth's rate limiting and its default-secret check both key off `NODE_ENV === "production"`, which Workers don't set. Read how a library decides it's "in production" before trusting its production defaults.
 - **IPv6 rate limits work per /64.** Better Auth groups IPv6 callers by their first 64 bits, because one home or server usually holds a whole /64. Random test addresses that differed only in the last 64 bits all shared one bucket.
 - **Resetting modules for a mock.** By the time the factory test runs, the Worker's modules are already loaded with the real `server.ts`, so a top-level `vi.mock` doesn't reach them. The test calls `vi.resetModules()` and imports a fresh copy.
+
+## Fixed later (2026-12-05): the nodejs_compat flag
+
+- **What was wrong:** this step's `wrangler.jsonc` had `"compatibility_flags": ["nodejs_compat"]`. That isn't needed: from 2026-08-04 on, Node.js compatibility is on by default, and this step's `compatibility_date` is 2026-11-01. The bootcamp's stack rule says to add no `nodejs_compat` flag.
+- **What changed:** I removed the flag, regenerated `worker-configuration.d.ts` with `wrangler types`, and ran the typecheck and the tests again: all pass. (Steps 2 and 5 each had one run where the first test timed out at 5 s while the runtime started; a second run passed in full.) Then I redeployed the Worker from the first Cloudflare account (`anilawaqar101`), where this step lives: version `567d7027`, and the live `/mcp` answered `tools/list` again (steps 1 to 3 list their tools; steps 4 and 5 answer 401 without a token, as they should).
+- **The tag:** `step-04-done` still points to the original submission. This fix is in a later commit on `main`. I didn't move the tag, so the history stays as it was graded.

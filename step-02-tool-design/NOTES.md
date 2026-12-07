@@ -70,3 +70,9 @@ Run these in one chat, in order. All five picked the right tool in both Claude a
 - **Raw errors leak.** If a handler throws, the SDK passes the error text straight to the model. `withStorage` logs the real error and returns a next step instead.
 - **"Empty" needs care.** KV can't filter by metadata, so the category filter works page by page. An empty page can still have more matches after it, and an unknown cursor shouldn't look like "no notes".
 - **On Windows, `npx.cmd` splits arguments with spaces**, so the Inspector CLI can't send a title like "Buy milk". Use `curl` or the Inspector UI instead.
+
+## Fixed later (2026-12-05): the nodejs_compat flag
+
+- **What was wrong:** this step's `wrangler.jsonc` had `"compatibility_flags": ["nodejs_compat"]`. That isn't needed: from 2026-08-04 on, Node.js compatibility is on by default, and this step's `compatibility_date` is 2026-11-01. The bootcamp's stack rule says to add no `nodejs_compat` flag.
+- **What changed:** I removed the flag, regenerated `worker-configuration.d.ts` with `wrangler types`, and ran the typecheck and the tests again: all pass. (Steps 2 and 5 each had one run where the first test timed out at 5 s while the runtime started; a second run passed in full.) Then I redeployed the Worker from the first Cloudflare account (`anilawaqar101`), where this step lives: version `7b4c999d`, and the live `/mcp` answered `tools/list` again (steps 1 to 3 list their tools; steps 4 and 5 answer 401 without a token, as they should).
+- **The tag:** `step-02-done` still points to the original submission. This fix is in a later commit on `main`. I didn't move the tag, so the history stays as it was graded.

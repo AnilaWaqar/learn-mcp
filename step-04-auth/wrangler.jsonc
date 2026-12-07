@@ -4,8 +4,9 @@
   "name": "learn-mcp-step-04",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
-  // The MCP SDK, the agents package and Better Auth use a few Node built-ins.
-  "compatibility_flags": ["nodejs_compat"],
+  // No nodejs_compat flag: from 2026-08-04 on, Node.js compatibility (which the
+  // MCP SDK and the agents package need) is on by default. (Removed after this
+  // step was tagged; see NOTES.md.)
   // The notes live in Workers KV, not in the Worker's memory, so every copy of
   // the Worker sees the same notes. Step 04 gets its own namespace, so the
   // step 03 notes stay as they were while step 03 is graded. Create it with

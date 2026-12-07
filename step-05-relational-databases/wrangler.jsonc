@@ -4,8 +4,9 @@
   "name": "learn-mcp-step-05",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
-  // The MCP SDK, the agents package and Better Auth use a few Node built-ins.
-  "compatibility_flags": ["nodejs_compat"],
+  // No nodejs_compat flag: from 2026-08-04 on, Node.js compatibility (which the
+  // MCP SDK and the agents package need) is on by default. (Removed after this
+  // step was tagged; see NOTES.md.)
   // D1 holds the auth data only: users, sessions, companies, members, OAuth
   // clients and the token-signing keys. Create it with
   //   npx wrangler d1 create learn-mcp-step-05-auth

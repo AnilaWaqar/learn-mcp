@@ -75,3 +75,9 @@ Test prompt: *"Use the greet tool to say hello to Anila."*
 - **`You need to register a workers.dev subdomain`:** register one under Workers & Pages in the dashboard, on the same account `wrangler whoami` shows. It can take a few minutes to take effect.
 - **Tests: `requires compatibility date … newest supported is …`:** `@cloudflare/vitest-pool-workers` was renamed to `@cloudflare/vitest-plugin`; the old package bundles an outdated runtime.
 - **Tests: `403 Missing Host header`:** a `Request` built in a test has no `Host` header. The handler requires one (DNS rebinding protection), so the tests send `Host: localhost`.
+
+## Fixed later (2026-12-05): the nodejs_compat flag
+
+- **What was wrong:** this step's `wrangler.jsonc` had `"compatibility_flags": ["nodejs_compat"]`. That isn't needed: from 2026-08-04 on, Node.js compatibility is on by default, and this step's `compatibility_date` is 2026-11-01. The bootcamp's stack rule says to add no `nodejs_compat` flag.
+- **What changed:** I removed the flag, regenerated `worker-configuration.d.ts` with `wrangler types`, and ran the typecheck and the tests again: all pass. (Steps 2 and 5 each had one run where the first test timed out at 5 s while the runtime started; a second run passed in full.) Then I redeployed the Worker from the first Cloudflare account (`anilawaqar101`), where this step lives: version `c34f869f`, and the live `/mcp` answered `tools/list` again (steps 1 to 3 list their tools; steps 4 and 5 answer 401 without a token, as they should).
+- **The tag:** `step-01-done` still points to the original submission. This fix is in a later commit on `main`. I didn't move the tag, so the history stays as it was graded.

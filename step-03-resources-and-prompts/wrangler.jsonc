@@ -4,8 +4,9 @@
   "name": "learn-mcp-step-03",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
-  // The MCP SDK and the agents package use a few Node built-ins.
-  "compatibility_flags": ["nodejs_compat"],
+  // No nodejs_compat flag: from 2026-08-04 on, Node.js compatibility (which the
+  // MCP SDK and the agents package need) is on by default. (Removed after this
+  // step was tagged; see NOTES.md.)
   // The notes live in Workers KV, not in the Worker's memory, so every copy of
   // the Worker sees the same notes. Create the namespace with
   //   npx wrangler kv namespace create NOTES
