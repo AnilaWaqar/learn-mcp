@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    // src/policy-store.ts is also run by Node (npm run embed), and Node needs
+    // the .ts extension on imports, so files Node runs may write it.
+    "allowImportingTsExtensions": true,
+    // test/retrieval-eval.test.ts reads evals/retrieval.json and baseline.json.
+    "resolveJsonModule": true,
+    // Only the types listed here or in "include"; no stray @types packages.
+    "types": []
+  },
+  // worker-configuration.d.ts (from `npm run cf-typegen`) defines Env and the Workers runtime.
+  "include": ["src/**/*.ts", "worker-configuration.d.ts"]
+}

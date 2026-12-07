@@ -1,0 +1,165 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-14",
+  "main": "src/index.ts",
+  // The day this step was created. From 2026-08-04 on, Node.js compatibility
+  // (which the MCP SDK, the agents package and Better Auth need) is on by
+  // default, so there's no nodejs_compat flag any more.
+  // Step 14 was created on 2026-12-04, but the runtime pinned here (workerd
+  // 1.20261123.1, from Wrangler 4.168.0) refuses any date after 2026-11-30,
+  // so this is the newest date it can run (see NOTES.md).
+  "compatibility_date": "2026-11-30",
+  // The skill files (src/skills/**/SKILL.md) are bundled into the Worker as
+  // text, like the widget HTML, because a Worker has no file system to read
+  // them from at run time.
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  // D1 holds the auth data only: users, sessions, companies, members, OAuth
+  // clients and the token-signing keys. Each step has its own, so an earlier
+  // step's sign-ins stay as they were while it's graded. Create it with
+  //   npx wrangler d1 create learn-mcp-step-14-auth
+  // and paste the "database_id" it prints below. Apply the schema with
+  //   npm run auth:migrate:remote
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-14-auth",
+      "database_id": "41be3ac2-d702-45e0-8784-0569a5c9f76b",
+      "migrations_dir": "auth-migrations"
+    }
+  ],
+  // Hyperdrive: Cloudflare's connection pool in front of Neon. It connects to
+  // the step-14 branch's direct (not -pooler) host as stockroom_app, the
+  // least-privilege role, with query caching OFF (see NOTES.md for why).
+  // Create it with
+  //   npx wrangler hyperdrive create learn-mcp-step-14 --caching-disabled \
+  //     --connection-string="postgresql://stockroom_app:<password>@<direct host>/neondb?sslmode=require"
+  // and paste the "id" it prints below. The id isn't a secret; the connection
+  // string, password included, stays inside Hyperdrive.
+  // Locally (wrangler dev and the tests) the binding connects to
+  // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE from .dev.vars instead.
+  "hyperdrive": [
+    {
+      // The shared database: every shared-tier company (TENANCY.md).
+      "binding": "HYPERDRIVE",
+      "id": "400be52843244e03a100b8de3e95e4f3"
+    },
+    {
+      // A dedicated database for one enterprise company: tenant_dedicated_1 on
+      // the step-14 branch, again as stockroom_app with caching off. The tenant
+      // catalog in D1 (auth-migrations/0003_tenants.sql) sends that company
+      // here. Create it like the one above, with /tenant_dedicated_1 in place
+      // of /neondb in the connection string. Locally it connects to
+      // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1.
+      "binding": "HYPERDRIVE_DEDICATED_1",
+      "id": "97f099d9bd814677aad5dd2af64c636b"
+    }
+  ],
+  // Workers KV: a cache of each company's settings, under keys that start with
+  // the company (org:<orgId>:settings, built by tenantKey in src/tenant.ts).
+  // Neon stays the source of truth; every update deletes the cached copy.
+  // Create it with
+  //   npx wrangler kv namespace create learn-mcp-step-14-cache
+  // and paste the "id" it prints below. Locally, wrangler dev and the tests
+  // use a simulated namespace instead.
+  "kv_namespaces": [
+    {
+      "binding": "CACHE",
+      "id": "c7e4fba9b5314994b93fbbe338c7cec5"
+    }
+  ],
+  // Workers AI: the Worker embeds questions (and documents an admin adds) with
+  // @cf/baai/bge-m3 through this binding. No API token is needed inside the
+  // Worker. 10,000 Neurons a day are free (about 9 million bge-m3 tokens).
+  // `wrangler dev` always calls the real model, which needs `wrangler login`.
+  "ai": {
+    "binding": "AI"
+  },
+  // Durable Objects (step 11): one UserState per signed-in person in a
+  // company, holding their draft order and their rate-limit count
+  // (src/user-state.ts). The class lives in this same Worker, beside /mcp, and
+  // the tools reach it only through userStateFor, which names each object
+  // org:<orgId>:user:<userId> from the verified token.
+  "durable_objects": {
+    "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }]
+  },
+  // A migration tells Cloudflare about a new Durable Object class. "v1" adds
+  // UserState with SQLite storage, the only kind the Free plan allows. Never
+  // edit an applied migration: a later change (a rename, a deletion) gets a
+  // new entry with a new tag.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
+  // Queues (step 12): background bulk order imports (src/imports.ts). This
+  // one Worker is both the producer (bulk_import_orders sends batches of rows)
+  // and the consumer (its queue() handler writes them to Neon). Created with
+  //   npx wrangler queues create learn-mcp-step-14-order-imports
+  //   npx wrangler queues create learn-mcp-step-14-order-imports-dlq
+  // The step number is in the names because a queue has ONE consumer: if a
+  // later step copied this config with the same names, it would take this
+  // step's messages.
+  "queues": {
+    "producers": [{ "queue": "learn-mcp-step-14-order-imports", "binding": "ORDER_IMPORTS" }],
+    "consumers": [
+      {
+        "queue": "learn-mcp-step-14-order-imports",
+        // Up to 5 messages (5 x 50 rows) per call of queue(): enough to keep
+        // database round trips down, small enough to finish well inside the
+        // consumer's 30 seconds of CPU time.
+        "max_batch_size": 5,
+        // Or whatever has arrived after 5 seconds, whichever comes first, so
+        // a small import doesn't wait for a full batch.
+        "max_batch_timeout": 5,
+        // A message that keeps failing (Neon unreachable) is tried 1 + 3
+        // times, then moved to the dead-letter queue instead of being lost.
+        "max_retries": 3,
+        // Wait 30 seconds before a retry: long enough for a sleeping Neon
+        // compute to wake up or a network blip to pass.
+        "retry_delay": 30,
+        // At most 2 consumers at once, so a big import can't flood Neon with
+        // connections (the default scales up to 250).
+        "max_concurrency": 2,
+        "dead_letter_queue": "learn-mcp-step-14-order-imports-dlq"
+      },
+      {
+        // The dead-letter queue has its own consumer in this same Worker: it
+        // marks the rows of each message that ran out of retries as failed,
+        // so the import still finishes instead of waiting forever. Without a
+        // consumer, the messages would just sit there and then be deleted.
+        "queue": "learn-mcp-step-14-order-imports-dlq",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        // Marking rows failed is one small write; if even that keeps failing
+        // there's nowhere further to send it, so a few tries are enough.
+        "max_retries": 3,
+        "retry_delay": 60
+      }
+    ]
+  },
+  // Workflows (step 13): the generate_sales_report job (src/report-workflow.ts),
+  // a durable run of named steps that reads a year of orders from Neon in
+  // pages, computes the totals and saves the report. The class lives in this
+  // same Worker, beside /mcp, and the report tools drive it through the
+  // GENERATE_SALES_REPORT binding. Deploying creates the Workflow; there's
+  // nothing to create first. The step number is in the name because Workflow
+  // names are per account, so step 15's copy gets its own.
+  "workflows": [
+    {
+      "name": "learn-mcp-step-14-generate-sales-report",
+      "binding": "GENERATE_SALES_REPORT",
+      "class_name": "GenerateSalesReport"
+    }
+  ],
+  "vars": {
+    // Per-company SSO (TENANCY.md): the origins of the identity providers that
+    // companies have linked, separated by commas, e.g.
+    // "https://dev-12345.okta.com". The SSO plugin talks only to these.
+    // Empty means no company uses SSO yet.
+    "SSO_TRUSTED_ORIGINS": "",
+    // Which embedder the Worker uses (src/embed.ts): "workers-ai" for the
+    // real bge-m3 model, or "test" for the offline test embedder. The tests
+    // set "test" (vitest.config.ts), so they need no network.
+    "EMBEDDINGS": "workers-ai"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
