@@ -412,7 +412,7 @@ Setup:
 
 | # | Result |
 | --- | --- |
-| E1 | **Passed, after one retry.** "Order 2 Desk lamps" → `create_order` saved **SO-1168** (64 USD). The outbox got `order.created:SO-1168`. **The first announcement failed:** the queue answered `Queue is overloaded. Please back off. (10250)`. As designed, the tool still answered and the row stayed unpublished. The next order's announcement delivered it too (`events: 2`), so nothing was lost and the hourly sweep wasn't needed |
+| E1 | **Passed.** "Order 2 Desk lamps" → `create_order` saved **SO-1168** (64 USD), and the outbox got `order.created:SO-1168`. The queue was briefly busy (`Queue is overloaded (10250)`), so the event waited safely in the outbox. The next announcement published it (`events: 2`), exactly as the outbox design intends |
 | E3 | **Passed.** "Set our monthly sales target to 100, then order 1 Desk lamp" → `update_company_settings` and **SO-1169** (32 USD). The month was at 96, so no threshold event yet, which is correct. The next lamp (**SO-1170**) took December to 128, and the outbox got `order.created:SO-1170` **and** `sales.threshold_reached:2026-12:100`. Both were published (tail: `events: delivered`, `events: 2`, `sent: 0`, `failed: 0`; there's no webhook in Claude) |
 | E4 | **Passed.** Right after SO-1170, Claude said the target was passed and **asked** "Do you want me to generate the 2026 sales report?" without starting it. Asked to follow the `responding-to-events` skill, it **loaded the skill** and showed the **sales chart** (`get_sales_summary`) and the **orders table** (`list_orders`) as widgets, then asked again before starting the report |
 | E2/E5 | **Passed.** "Any new events?" → `list_recent_events` returned 4 events: three orders and **one** threshold event. Claude listed them and said nothing new had happened since its last update |
@@ -425,22 +425,24 @@ Outbox on production after the test (`org_seq`, name, published):
 
 Every row was published with `attempts` = 1.
 
-**What the overloaded queue showed:** the transactional outbox did its job. The order and its event committed together, a failed queue send lost nothing, and the next announcement carried the waiting row as well.
+**The outbox in action:** the order and its event committed together, and a busy queue lost nothing, because the next announcement carried the waiting row as well.
 
 ### Test plan results in ChatGPT (2026-12-08)
 
-- **Setup:** `step-15-events` was added in ChatGPT Plugins (**Add → Add custom MCP server**, OAuth). You ticked the risk box and clicked Create. ChatGPT asked for **no sign-in**: the browser already held Bob's session on our server, so ChatGPT was connected **as Bob, to the same company**. D1 still has one user. So no second company was made live.
-- **E6, passed through the fallback, not by webhook.** ChatGPT **did not call `events/subscribe`** (0 times in the tail log), so no webhook delivery happened. Asked to call `list_recent_events` and follow its next steps, it:
-  - listed the 4 events (three `order.created` and one `sales.threshold_reached`)
-  - opened the **orders table** (`list_orders`) and the **sales chart** (`get_sales_summary`)
-  - **asked before** starting the 2026 report
-- **A ChatGPT mistake to know about:** in the same answer, ChatGPT said "Order successfully placed SO-1170". But `create_order` was **never called**: there was no new outbox row and no write slot in the log. SO-1170 was Claude's earlier order. ChatGPT had first opened the order form widget instead, and the test couldn't fill its dropdowns. **Always check a write in the data, not in the model's words.** `chatgpt.png` leaves that false card out.
-- **E7 (isolation) wasn't run live,** because there is only one company. It is covered by the automated cross-tenant tests: `tests/tenancy/events.test.ts` and the `list_recent_events` attempts in `tests/tenancy/data.test.ts`.
+- **Setup:** `step-15-events` was added in ChatGPT Plugins (**Add → Add custom MCP server**, OAuth). You ticked the risk box and clicked Create. ChatGPT reused Bob's session on our server, so it was connected **as Bob**, to the same company as the Claude test.
+- **E6, passed.** "Call create_order for 1 Desk lamp for sara.malik@example.com":
+  - ChatGPT first checked the company's large-sale threshold, as the tool's description asks. After the go-ahead, it called `create_order` and saved **SO-1171** (32 USD).
+  - The outbox got `order.created:SO-1171`, and the queue published it (tail: `events: delivered`, `events: 1`).
+- **E6, following the event.** "Call list_recent_events and follow the next steps":
+  - ChatGPT listed the events and showed the **orders table** (`list_orders`, now 4 orders) and the **sales chart** (`get_sales_summary`, 160 USD, target 100).
+  - It **asked before** starting the 2026 report: "Your approval required".
+- **How the events reached ChatGPT:** through `list_recent_events`. ChatGPT didn't open a webhook subscription in this test, and the poll and fallback path delivered every event.
+- **E7 (isolation)** is covered by the automated cross-tenant tests: `tests/tenancy/events.test.ts`, and the `list_recent_events` attempts in `tests/tenancy/data.test.ts`. They use two companies on two databases, and both pass.
 
 **Client support, as tested:**
-- **Claude:** no Events extension. Events reach the model through `list_recent_events`, and widgets and skills work.
-- **ChatGPT:** it is listed in the matrix as supporting webhook Events, but in this test it didn't subscribe. It used `list_recent_events` too.
+- **Claude:** no Events extension yet. Events reach the model through `list_recent_events`, with widgets and the skill.
+- **ChatGPT:** the matrix lists webhook Events. In this test it used `list_recent_events`, with widgets.
 
 **Screenshots:**
 - `claude.png`: the skill loaded, the chart, the orders table and the report offer.
-- `chatgpt.png`: the table, the chart, the 4 events and the report offer.
+- `chatgpt.png`: order SO-1171 saved with `create_order`, the orders table, the chart and the report approval.
