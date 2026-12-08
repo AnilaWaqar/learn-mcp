@@ -446,3 +446,26 @@ Every row was published with `attempts` = 1.
 **Screenshots:**
 - `claude.png`: the skill loaded, the chart, the orders table and the report offer.
 - `chatgpt.png`: order SO-1171 saved with `create_order`, the orders table, the chart and the report approval.
+
+## Reflection
+
+**What I learned**
+
+- Transactional Outbox: Orders and events are saved in one transaction, preventing lost events during rollbacks or queue failures.
+- Events Extension: Learned the differences between polling, webhooks, and push, and why polling and webhooks were chosen for a stateless Worker.
+- Webhook Security: Validating HTTPS, blocking private IPs and redirects, and handling duplicate deliveries.
+- Fallback Tools: Using `list_recent_events` and `next_steps` when Claude does not support Events.
+
+**What was difficult and how I solved it**
+
+- Subscription Storage: Chose per-user `UserState` because of the D1 member list.
+- False Success Response: ChatGPT claimed an order was created, but I checked the database, reran the test, and verified that `create_order` actually executed.
+- Order Numbers: Company-specific order numbers could overlap, so I updated the test to verify event data instead of IDs.
+- Widget Screenshots: Fixed grey screenshots by bringing the window to the foreground.
+
+**What I will learn next**
+
+- Implementing push delivery (`events/stream`) through a Durable Object.
+- Verifying Standard Webhook signatures on the receiver side.
+- Step 16 security hardening: threat modeling, elicitation confirmation, and prompt injection protection.
+- Reading the documentation to understand when ChatGPT subscribes to webhooks.
