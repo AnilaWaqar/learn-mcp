@@ -1,0 +1,61 @@
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  text-align: left;
+  padding-bottom: 8px;
+  color: var(--w-text-muted);
+}
+
+th,
+td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--w-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+thead th {
+  padding: 0;
+}
+
+.numeric {
+  text-align: right;
+}
+
+button.sort {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 6px 8px;
+  font-weight: 600;
+  text-align: inherit;
+}
+
+thead th.numeric button.sort {
+  text-align: right;
+}
+
+tbody tr:hover {
+  background: var(--w-bg-muted);
+}
+
+.footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-top: 10px;
+}
+
+/* Narrow chats: let the table scroll sideways rather than squash. */
+.widget {
+  overflow-x: auto;
+}
