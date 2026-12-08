@@ -1,0 +1,107 @@
+h1 {
+  margin: 0 0 10px;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+label {
+  font-weight: 600;
+}
+
+select,
+input {
+  font: inherit;
+  color: inherit;
+  background: var(--w-bg);
+  border: 1px solid var(--w-border);
+  border-radius: var(--w-radius);
+  padding: 5px 8px;
+  max-width: 100%;
+}
+
+input[type="number"] {
+  width: 6em;
+  text-align: right;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--w-border);
+  text-align: left;
+}
+
+thead th {
+  font-weight: 600;
+  color: var(--w-text-muted);
+}
+
+tfoot td,
+tfoot th {
+  border-bottom: 0;
+}
+
+.numeric {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.total {
+  font-weight: 600;
+}
+
+button.remove {
+  padding: 2px 9px;
+}
+
+button.primary {
+  background: var(--w-text);
+  color: var(--w-bg);
+  border-color: var(--w-text);
+  font-weight: 600;
+}
+
+.hint {
+  margin: 6px 0 0;
+  font-size: 0.9em;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding-top: 12px;
+}
+
+.success {
+  color: var(--w-success);
+}
+
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Narrow chats: the lines table scrolls sideways rather than squash. */
+.widget {
+  overflow-x: auto;
+}
