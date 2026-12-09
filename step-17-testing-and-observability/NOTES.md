@@ -412,7 +412,7 @@ GitHub only runs workflows from the repo root's `.github/workflows/`, which alre
   | `STEP17_CI_HYPERDRIVE_DEDICATED_1_URL` | `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1` | `stockroom_app`, `tenant_dedicated_1` |
 
   No secret is in the workflow file. If any of the four is missing, or isn't a `postgresql://user:password@host/database` URL, a step fails the job on purpose and names the secret (never its value), so the cross-tenant suite can't be skipped without anyone noticing.
-- **Set up (2026-12-09):** the Neon branch `step-17-ci` (`br-restless-silence-bgy4sbyq`, endpoint `ep-polished-flower-bg9vi7oe`, from `step-17-dev`, Auto-delete: Never) was made in the Neon Console. It inherits `step-17-dev`'s data and passwords, so the four values are `.dev.vars`' strings with the host changed. They were written to `.dev.vars.ci` (git-ignored, never printed), and each was checked to connect as the right role to the right database. The learner added the four secrets in the fork herself; delete `.dev.vars.ci` once they're in. **`learn-mcp-3` now has all 10 of the free plan's branches.**
+- **Set up (2026-12-09):** the Neon branch `step-17-ci` (`br-restless-silence-bgy4sbyq`, endpoint `ep-polished-flower-bg9vi7oe`, from `step-17-dev`, Auto-delete: Never) was made in the Neon Console. It inherits `step-17-dev`'s data and passwords, so the four values are `.dev.vars`' strings with the host changed. They were written to `.dev.vars.ci` (git-ignored, never printed), and each was checked to connect as the right role to the right database. The learner added the four secrets in the fork herself; `.dev.vars.ci` was deleted once they were in. **`learn-mcp-3` now has all 10 of the free plan's branches.**
 - **No Cloudflare login and no Workers AI in CI:** the tests already run with `remoteBindings: false` and the offline test embedder (`vitest.config.ts`).
 - **One run at a time** (`concurrency: step-17-ci`), because the runs share one Neon branch; a 45-minute limit (the suite takes about 16 minutes locally).
 - **On GitHub (2026-12-09):**
@@ -433,7 +433,7 @@ The learner first ran the prompts herself, but the dashboard and a live `wrangle
 | --- | --- | --- | --- |
 | claude.ai | What did sara.malik@example.com order? | `list_orders` | 16 orders, and the table has the new **Products** column ("2 x Desk lamp, 1 x Notebook A5"). It also pointed out SO-1168 and SO-1170 as a possible duplicate (the manual-pass test orders). |
 | claude.ai | Start a sales report for last month, then "start the sales report for 2024 instead" | `get_company_settings`, `get_sales_summary` (3), `list_orders`, `start_sales_report`, `get_report_status` (3) | Reports are by calendar year, so it reviewed November instead (no sales), then started the 2024 report: built, waiting for an admin to approve. |
-| ChatGPT | What did sara.malik@example.com order? | `list_orders` | The answer names the products. **But its table widget still showed the old Lines column**: ChatGPT keeps its own copy of the widget. Still to do: Refresh the plugin in ChatGPT and run it again. |
+| ChatGPT | What did sara.malik@example.com order? | `list_orders` | The answer names the products. **But its table widget still showed the old Lines column**: ChatGPT keeps its own copy of the widget. After "Refresh tools" in the plugin settings and a new chat, the table showed the **Products** column (16 orders, totalling 2,395.90). |
 | ChatGPT | Now start the sales report for 2024, and show me the sales summary for 2025. | `start_sales_report`, `get_sales_summary`, `get_report_status` | The 2024 report already existed (from claude.ai), so it was returned, not made twice. 2025: USD 24,889.74, 167 orders, with the chart. |
 
 One slip on the way: a click in ChatGPT's plugin list opened Linear's sign-in page ("ChatGPT is requesting access"). It was cancelled; nothing was granted and Linear isn't installed.
@@ -453,9 +453,34 @@ One slip on the way: a click in ChatGPT's plugin list opened Linear's sign-in pa
 
 ### Not done yet
 
-- The ChatGPT orders table: Refresh the plugin in ChatGPT and run "What did sara.malik@example.com order?" again to see the Products column.
-- Screenshots `claude.png` and `chatgpt.png` (passing CI, the eval results, a trace of a tool call), the Reflection, the tag `step-17-done` and its push.
-- Delete `.dev.vars.ci` now that the secrets are in GitHub (asked first).
+- (Done: the ChatGPT orders table shows the Products column after "Refresh tools".)
+- Screenshots `claude.png` and `chatgpt.png` (passing CI, the eval results, a trace of a tool call), the tag `step-17-done` and its push (the Reflection is below).
+- (Done 2026-12-09: `.dev.vars.ci` deleted, the values live only in the GitHub secrets.)
 - Test data this left in "bob's company": a 2024 report waiting for approval.
 
 **Prompt 7 is done, apart from the list above.** Committed and pushed in `6f4c5c5` and `4cfa7b3`; CI passes.
+
+## Reflection
+
+**What I learned**
+
+* Workers Runtime Testing: Used Vitest with `@cloudflare/vitest-plugin` to test in the real Workers runtime. Cross-tenant tests verify that companies cannot access each other’s data.
+* Evals: Created 30 prompts to test tool selection, achieving 30/30 in both claude.ai and ChatGPT.
+* Observability: Implemented structured logs, custom traces, and invocation/error metrics. A trace revealed that database connection time accounted for most of a 2-second call.
+* Architecture: Used `ARCHITECTURE.md` and `check-architecture.sh` to enforce boundaries and prevent unsafe changes.
+* CI: Every push runs typechecks, architecture checks, and tests using a separate Neon branch.
+
+**What was hard and how I solved it**
+
+* CI failures: Missing and incorrect secrets caused failures. I added validation that identifies invalid secrets without exposing their values.
+* Missing tool calls: Calls ran before deployment, so I learned to verify the deployed version ID in logs.
+* Outdated ChatGPT widget: Fixed the cached widget by using “Refresh tools” in plugin settings.
+* Eval failure: Claude Desktop couldn't identify purchased products because `list_orders` returned only line counts. I updated the tool, learning that evals also reveal design gaps.
+* Neon branch limit: The free plan reached its 10-branch limit, highlighting the need for branch cleanup.
+
+**What I will learn next**
+
+* Exporting OpenTelemetry traces to Grafana or Honeycomb.
+* Running evals in CI to verify tool selection after every change.
+* Setting up alerts for errors and slow calls.
+* Step 18: Production deployment and cross-client testing.
