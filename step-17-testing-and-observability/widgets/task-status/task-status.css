@@ -1,0 +1,179 @@
+/* The progress and the bars are one series, so one hue (as in the sales
+   chart): blue, lighter on dark. Status words never rely on colour alone:
+   the badge always says the status in words. */
+:root {
+  --w-series: #2a78d6;
+}
+
+[data-theme="dark"] {
+  --w-series: #3987e5;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.badge {
+  border: 1px solid var(--w-border);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.badge.good {
+  color: var(--w-success);
+  border-color: currentColor;
+}
+
+.badge.bad {
+  color: var(--w-danger);
+  border-color: currentColor;
+}
+
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--w-bg-muted);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background: var(--w-series);
+  transition: width 0.4s ease;
+}
+
+.step {
+  margin: 6px 0 8px;
+  color: var(--w-text-muted);
+}
+
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85em;
+  color: var(--w-text-muted);
+}
+
+.stages li::before {
+  content: "○ ";
+}
+
+.stages li.done {
+  color: var(--w-text);
+}
+
+.stages li.done::before {
+  content: "✓ ";
+}
+
+.stages li.current {
+  color: var(--w-text);
+  font-weight: 600;
+}
+
+.stages li.current::before {
+  content: "● ";
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 4px 0 12px;
+}
+
+.totals dt {
+  color: var(--w-text-muted);
+  font-size: 0.85em;
+}
+
+.totals dd {
+  margin: 0;
+  font-size: 1.2em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.months {
+  margin: 0 0 12px;
+}
+
+.columns {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 80px;
+  border-bottom: 1px solid var(--w-border);
+}
+
+.column {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.col-fill {
+  width: 100%;
+  min-height: 1px;
+  background: var(--w-series);
+  border-radius: 2px 2px 0 0;
+}
+
+.months figcaption {
+  margin-top: 4px;
+  font-size: 0.85em;
+}
+
+.lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 4px;
+}
+
+th,
+td {
+  padding: 3px 4px;
+  border-top: 1px solid var(--w-border);
+  text-align: left;
+  font-weight: normal;
+}
+
+.numeric {
+  text-align: right;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}

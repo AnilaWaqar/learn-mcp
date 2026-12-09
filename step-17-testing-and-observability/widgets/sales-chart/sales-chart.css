@@ -1,0 +1,119 @@
+/* The bar colour is one series, so one hue: blue, a step chosen for each
+   theme (lighter on dark). The host's colours can't be used here: its style
+   variables are for text and surfaces, not data. Text never takes the bar
+   colour: labels and values stay in the text colours. */
+:root {
+  --w-series: #2a78d6;
+}
+
+[data-theme="dark"] {
+  --w-series: #3987e5;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0 0 12px;
+}
+
+.totals dt {
+  color: var(--w-text-muted);
+  font-size: 0.85em;
+}
+
+.totals dd {
+  margin: 0;
+  font-size: 1.25em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.baseline {
+  stroke: var(--w-border);
+  stroke-width: 1;
+}
+
+.hit {
+  fill: transparent;
+}
+
+.row.active .hit {
+  fill: var(--w-bg-muted);
+}
+
+.row:focus {
+  outline: none;
+}
+
+.row:focus-visible .hit {
+  stroke: var(--w-accent);
+  stroke-width: 2;
+}
+
+.bar {
+  fill: var(--w-series);
+}
+
+.label {
+  fill: var(--w-text);
+}
+
+.value {
+  fill: var(--w-text-muted);
+}
+
+.tooltip {
+  min-height: 1.45em;
+  margin: 6px 0 0;
+}
+
+.summary {
+  margin: 10px 0 6px;
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--w-text-muted);
+}
+
+details summary:focus-visible {
+  outline: 2px solid var(--w-accent);
+  outline-offset: 2px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--w-border);
+  text-align: left;
+}
+
+tbody th {
+  font-weight: normal;
+}
+
+.numeric {
+  text-align: right;
+}

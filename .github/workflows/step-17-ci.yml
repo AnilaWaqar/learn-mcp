@@ -1,0 +1,74 @@
+# Step 17: on every push (and pull request inside the fork) that touches step 17,
+# type-check, run the architecture check (ARCHITECTURE.md) and run the tests
+# in the Workers runtime, including the cross-tenant suite.
+#
+# The database tests, the cross-tenant suite among them, need a Neon database.
+# CI uses its own Neon branch, step-17-ci (made from step-17-dev), so a CI run
+# never touches the data the deployed server or local work uses. The four
+# connection strings are GitHub secrets the learner adds by hand (repo
+# Settings > Secrets and variables > Actions); none is ever written here.
+# If they are missing, the job FAILS instead of quietly skipping the
+# cross-tenant suite. No Cloudflare login is needed: the tests run with
+# remoteBindings off and the offline test embedder (vitest.config.ts).
+name: step-17 CI
+
+on:
+  push:
+    paths:
+      - "step-17-testing-and-observability/**"
+      - ".github/workflows/step-17-ci.yml"
+  pull_request:
+    paths:
+      - "step-17-testing-and-observability/**"
+      - ".github/workflows/step-17-ci.yml"
+
+permissions:
+  contents: read
+
+# The tests share one Neon branch, so two runs at once could trip over each
+# other's test data. Queue them instead.
+concurrency:
+  group: step-17-ci
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    env:
+      # Owner role on step-17-ci: test setup only (test/owner.ts).
+      DATABASE_URL: ${{ secrets.STEP17_CI_DATABASE_URL }}
+      DATABASE_URL_DEDICATED_1: ${{ secrets.STEP17_CI_DATABASE_URL_DEDICATED_1 }}
+      # stockroom_app on step-17-ci: what the Worker's Hyperdrive bindings
+      # connect to in the tests, the same role production uses.
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: ${{ secrets.STEP17_CI_HYPERDRIVE_URL }}
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1: ${{ secrets.STEP17_CI_HYPERDRIVE_DEDICATED_1_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Architecture check (ARCHITECTURE.md)
+        run: npm run check:architecture
+      - name: Fail if the database secrets are missing
+        # Without them the cross-tenant suite would be skipped, not run.
+        run: |
+          missing=0
+          for name in DATABASE_URL DATABASE_URL_DEDICATED_1 \
+            CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE \
+            CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing secret for $name (see the top of this workflow)"
+              missing=1
+            fi
+          done
+          exit $missing
+      - name: Tests, with the cross-tenant suite (Workers runtime, Neon step-17-ci)
+        run: npm test

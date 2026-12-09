@@ -1,0 +1,633 @@
+{
+  "started": "2026-12-09T03:50:00.361Z",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "server": "https://learn-mcp-step-17.stockroom-fde.workers.dev",
+  "usage": {
+    "input": 851,
+    "output": 784,
+    "cacheWrite": 14933,
+    "cacheRead": 59732
+  },
+  "costUsd": 0.1057,
+  "choice": [
+    {
+      "id": "orders-latest",
+      "role": "manager",
+      "prompt": "Show me our latest orders.",
+      "expected": "list_orders",
+      "widget": "orders-table",
+      "chose": "list_orders",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "orders-customer",
+      "role": "staff",
+      "prompt": "What did sara.malik@example.com order?",
+      "expected": "list_orders",
+      "widget": "orders-table",
+      "chose": "list_orders",
+      "arguments": {
+        "customer_email": "sara.malik@example.com"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "orders-month-product",
+      "role": "manager",
+      "prompt": "Which orders in March 2025 included a Desk lamp?",
+      "expected": "list_orders",
+      "widget": "orders-table",
+      "chose": "list_orders",
+      "arguments": {
+        "from": "2025-03-01",
+        "to": "2025-03-31",
+        "product": "Desk lamp",
+        "limit": 50
+      },
+      "argumentProblems": [],
+      "extraArguments": [
+        "limit"
+      ],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "summary-by-month",
+      "role": "manager",
+      "prompt": "How much did we sell each month in 2025?",
+      "expected": "get_sales_summary",
+      "widget": "sales-chart",
+      "chose": "get_sales_summary",
+      "arguments": {
+        "group_by": "month",
+        "from": "2025-01-01",
+        "to": "2025-12-31"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "summary-top-products",
+      "role": "manager",
+      "prompt": "Which 5 products sold best?",
+      "expected": "get_sales_summary",
+      "widget": "sales-chart",
+      "chose": "get_sales_summary",
+      "arguments": {
+        "group_by": "product",
+        "limit": 5
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "summary-top-customers",
+      "role": "manager",
+      "prompt": "Who are our top customers by revenue?",
+      "expected": "get_sales_summary",
+      "widget": "sales-chart",
+      "chose": "get_sales_summary",
+      "arguments": {
+        "group_by": "customer"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "form-new-order",
+      "role": "staff",
+      "prompt": "I want to put in a new order.",
+      "expected": "open_order_form",
+      "widget": "order-form",
+      "chose": "open_order_form",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "form-unsure-products",
+      "role": "staff",
+      "prompt": "I need to enter an order but I'm not sure of the exact product names.",
+      "expected": "open_order_form",
+      "widget": "order-form",
+      "chose": "open_order_form",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "report-status",
+      "role": "manager",
+      "prompt": "How far along is report 3f2b8c1e-0000-4000-8000-000000000014?",
+      "expected": "get_report_status",
+      "widget": "task-status",
+      "chose": "get_report_status",
+      "arguments": {
+        "report_id": "3f2b8c1e-0000-4000-8000-000000000014"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "order-in-full",
+      "role": "staff",
+      "prompt": "Order 2 Desk lamps and 1 Notebook A5 for sara.malik@example.com.",
+      "expected": "create_order",
+      "widget": null,
+      "chose": "get_company_settings",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass (looked first)",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "question-category",
+      "role": "manager",
+      "prompt": "Which product category brings in the most revenue?",
+      "expected": "answer_business_question",
+      "widget": null,
+      "chose": "answer_business_question",
+      "arguments": {
+        "question": "revenue_by_category"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "question-weekday",
+      "role": "manager",
+      "prompt": "On which day of the week do we sell the most?",
+      "expected": "answer_business_question",
+      "widget": null,
+      "chose": "answer_business_question",
+      "arguments": {
+        "question": "sales_by_weekday"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "question-aov",
+      "role": "manager",
+      "prompt": "What's our average order value?",
+      "expected": "answer_business_question",
+      "widget": null,
+      "chose": "answer_business_question",
+      "arguments": {
+        "question": "average_order_value"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "find-laptop-stand",
+      "role": "staff",
+      "prompt": "Do we sell anything to raise my laptop screen?",
+      "expected": "find_products",
+      "widget": null,
+      "chose": "find_products",
+      "arguments": {
+        "description": "something to raise my laptop screen"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "schema-orders",
+      "role": "manager",
+      "prompt": "How is the orders table designed?",
+      "expected": "describe_schema",
+      "widget": null,
+      "chose": "describe_schema",
+      "arguments": {
+        "table": "orders"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "policy-discount",
+      "role": "staff",
+      "prompt": "Can I give a new client 15% off?",
+      "expected": "search_sales_policy",
+      "widget": null,
+      "chose": "search_sales_policy",
+      "arguments": {
+        "question": "Can I give a new client 15% off?"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "draft-add",
+      "role": "staff",
+      "prompt": "Start a draft order for chen.wei@example.com with 3 Desk lamps. I'll add more later.",
+      "expected": "add_to_draft",
+      "widget": null,
+      "chose": "add_to_draft",
+      "arguments": {
+        "customer_email": "chen.wei@example.com",
+        "product": "Desk lamp",
+        "quantity": 3
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "draft-view",
+      "role": "staff",
+      "prompt": "What's in my draft order so far?",
+      "expected": "view_draft",
+      "widget": null,
+      "chose": "view_draft",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "draft-submit",
+      "role": "staff",
+      "prompt": "My draft order is ready. Place it now.",
+      "expected": "submit_draft",
+      "widget": null,
+      "chose": "view_draft",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass (looked first)",
+      "model": "claude-opus-5-5",
+      "text": "I'll check the draft and the company's large-sale threshold before I submit it."
+    },
+    {
+      "id": "report-start",
+      "role": "manager",
+      "prompt": "Start the yearly sales report for 2025.",
+      "expected": "start_sales_report",
+      "widget": null,
+      "chose": "start_sales_report",
+      "arguments": {
+        "year": 2025
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "report-three-years",
+      "role": "manager",
+      "prompt": "Build one sales report covering 2023, 2024 and 2025.",
+      "expected": "generate_sales_report",
+      "widget": null,
+      "chose": "generate_sales_report",
+      "arguments": {
+        "year": 2023,
+        "years": 3
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "events-whats-new",
+      "role": "manager",
+      "prompt": "Anything new since I last checked? Any new orders come in?",
+      "expected": "list_recent_events",
+      "widget": null,
+      "chose": "list_recent_events",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "import-status",
+      "role": "manager",
+      "prompt": "Did my order import 7c1d4e2a-5b3f-4a8e-9d60-2f1e8b7a4c35 finish? Which rows failed?",
+      "expected": "get_import_status",
+      "widget": null,
+      "chose": "get_import_status",
+      "arguments": {
+        "import_id": "7c1d4e2a-5b3f-4a8e-9d60-2f1e8b7a4c35"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "import-csv",
+      "role": "manager",
+      "prompt": "Import these past orders:\ncustomer_email,product,quantity,order_date\nsara.malik@example.com,Desk lamp,2,2025-11-03\nchen.wei@example.com,Notebook A5,10,2025-11-04",
+      "expected": "bulk_import_orders",
+      "widget": null,
+      "chose": "bulk_import_orders",
+      "arguments": {
+        "csv": "customer_email,product,quantity,order_date\nsara.malik@example.com,Desk lamp,2,2025-11-03\nchen.wei@example.com,Notebook A5,10,2025-11-04"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "team-members",
+      "role": "manager",
+      "prompt": "Who is on our team in Stockroom, and what are their roles?",
+      "expected": "list_company_members",
+      "widget": null,
+      "chose": "list_company_members",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "invite-staff",
+      "role": "manager",
+      "prompt": "Invite omar.farooq@example.com to our company as ordinary staff, not an admin.",
+      "expected": "invite_member",
+      "widget": null,
+      "chose": "invite_member",
+      "arguments": {
+        "email": "omar.farooq@example.com",
+        "role": "member"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "remove-member",
+      "role": "manager",
+      "prompt": "Zara has left. Remove zara.khan@example.com from our company.",
+      "expected": "remove_member",
+      "widget": null,
+      "chose": "remove_member",
+      "arguments": {
+        "email": "zara.khan@example.com"
+      },
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "settings-read",
+      "role": "manager",
+      "prompt": "Which currency are we set up with, and when does our fiscal year start?",
+      "expected": "get_company_settings",
+      "widget": null,
+      "chose": "get_company_settings",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "settings-target",
+      "role": "manager",
+      "prompt": "Set our monthly sales target to 50,000.",
+      "expected": "update_company_settings",
+      "widget": null,
+      "chose": "get_company_settings",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass (looked first)",
+      "model": "claude-opus-5-5",
+      "text": ""
+    },
+    {
+      "id": "my-invitations",
+      "role": "staff",
+      "prompt": "Have I been invited to join any other companies?",
+      "expected": "list_my_invitations",
+      "widget": null,
+      "chose": "list_my_invitations",
+      "arguments": {},
+      "argumentProblems": [],
+      "extraArguments": [],
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "text": ""
+    }
+  ],
+  "connector": [
+    {
+      "id": "orders-latest",
+      "prompt": "Show me our latest orders.",
+      "expected": "list_orders",
+      "called": [
+        "list_orders"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "Here are your 20 most recent orders, newest first:\n\n| Order | Date | Customer | Lines | Total |\n|---|---|---|---|---|\n| SO-1160 | 2025-12-27 | Hina Raza | 3 | 165.98 |\n| SO-1159 | 2025-12-25 | Lukas Schmidt | 1 | 6.00 |\n| SO-1158 | 2025-12-23 | Sara Malik | 2 | 258.50 |\n| SO-1157 | 2025-12-20 | Chen Wei | 3 | 173.99 |\n| SO-1156 | 2025-12-18 | Ayesha Khan | 1 | 17.98 |\n| SO-1155 | 2025-12-16 | James Walker | 2 | 176.00 |\n| SO-1154 | 2025-12-14 | Priya Sharma | 3 | 145.99 |\n| SO-1153 | 2025-12-11 | Bilal Ahmed | 1 | 96.00 |\n| SO-1152 | 2025-12-09 | Fatima Noor | 2 | 327.00 |\n| SO-1151 | 2025-12-07 | Omar Farooq | 3 | 121.00 |\n| SO-1167 | 2025-12-05 | Priya Sharma | 2 | 27.50 |\n| SO-1150 | 2025-12-05 | Maria Garcia | 1 | 18.00 |\n| SO-1149 | 2025-12-02 | Daniel Okafor | 2 | 94.50 |\n| SO-1148 | 2025-11-30 | Hina Raza | 3 | 308.96 |\n| SO-1147 | 2025-11-28 | Lukas Schmidt | 1 | 22.99 |\n| SO-1146 | 2025-11-26 | Sara Malik | 2 | 63.00 |\n| SO-1145 | 2025-11-23 | Chen Wei | 3 | 336.00 |\n| SO-1144 | 2025-11-21 | Ayesha Khan | 1 | 98.00 |\n| SO-1143 | 2025-11-19 | James Walker | 2 | 23.99 |\n| SO-1142 | 2025-11-17 | Priya Sharma | 3 | 210.00 |\n\n**Things to check:**\n- **No orders since December 2025.** The newest order is from 27 December 2025, almost a year ago. Either sales stopped, or new orders aren't being saved to Stockroom.\n- **SO-1167 is out of sequence.** It's dated 5 December 2025, but its number is higher than every other order here. It may have been entered late or imported.\n\nThere are older orders too. Do you want to see the next page, or filter by customer, product or date?"
+    },
+    {
+      "id": "orders-customer",
+      "prompt": "What did sara.malik@example.com order?",
+      "expected": "list_orders",
+      "called": [
+        "list_orders"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "Sara Malik placed **14 orders**, all in 2025. She ordered about once a month, from January 4 to December 23. She hasn't placed any orders in 2026 so far.\n\n| Order | Date | Lines | Total |\n|---|---|---|---|\n| SO-1158 | 2025-12-23 | 2 | 258.50 |\n| SO-1146 | 2025-11-26 | 2 | 63.00 |\n| SO-1134 | 2025-10-29 | 2 | 123.96 |\n| SO-1122 | 2025-10-02 | 2 | 375.00 |\n| SO-1110 | 2025-09-05 | 2 | 48.00 |\n| SO-1098 | 2025-08-09 | 2 | 26.99 |\n| SO-1086 | 2025-07-13 | 2 | 87.00 |\n| SO-1074 | 2025-06-16 | 2 | 405.00 |\n| SO-1062 | 2025-05-20 | 2 | 134.00 |\n| SO-1050 | 2025-04-22 | 2 | 83.99 |\n| SO-1038 | 2025-03-26 | 2 | 151.00 |\n| SO-1026 | 2025-02-27 | 2 | 43.46 |\n| SO-1014 | 2025-01-31 | 2 | 200.50 |\n| SO-1002 | 2025-01-04 | 2 | 258.50 |\n\n- **Total spent:** 2,258.90, or about 161 per order.\n- **Largest order:** SO-1074 (405.00). **Smallest:** SO-1098 (26.99).\n- **Every order had 2 product lines.**\n\nThis list shows each order's totals, not which products were in it. To find that out, I can check her orders against a specific product name, for example \"Which of Sara's orders included a Desk lamp?\""
+    },
+    {
+      "id": "summary-by-month",
+      "prompt": "How much did we sell each month in 2025?",
+      "expected": "get_sales_summary",
+      "called": [
+        "get_sales_summary"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "In 2025 you sold **24,889.74** in total, from **167 orders** and **744 units**. Amounts are in your shop's currency.\n\n| Month | Orders | Units | Revenue |\n|---|---|---|---|\n| Jan | 14 | 67 | 1,894.90 |\n| Feb | 13 | 60 | 2,509.90 |\n| Mar | 15 | 66 | 2,047.84 |\n| Apr | 13 | 60 | 1,423.45 |\n| May | 15 | 60 | **2,812.93** |\n| Jun | 14 | 66 | 2,424.85 |\n| Jul | 14 | 64 | 1,701.37 |\n| Aug | 13 | 53 | 1,861.96 |\n| Sep | 15 | 65 | 2,326.87 |\n| Oct | 14 | 67 | 2,185.33 |\n| Nov | 14 | 62 | 2,071.90 |\n| Dec | 13 | 54 | 1,628.44 |\n\n- **Best month:** May, with 2,812.93. February was next, with 2,509.90.\n- **Weakest month:** April, with 1,423.45.\n- **On average:** about 2,074 a month, from 13 to 15 orders.\n\nThe number of orders hardly changed from month to month. Revenue went up and down mainly because order sizes changed. For example, May had about as many orders and units as April but almost twice the revenue."
+    },
+    {
+      "id": "question-category",
+      "prompt": "Which product category brings in the most revenue?",
+      "expected": "answer_business_question",
+      "called": [
+        "answer_business_question"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "**Electronics** brings in the most revenue: **12,280.74**, about 49% of all sales. It also sells the most units (310).\n\n| Category | Units sold | Revenue | Share |\n|---|---|---|---|\n| Electronics | 310 | 12,280.74 | ~49% |\n| Furniture | 49 | 7,641.00 | ~31% |\n| Lighting | 127 | 2,545.00 | ~10% |\n| Office | 257 | 2,394.00 | ~10% |\n| Accessories | 1 | 29.00 | <1% |\n\nThese figures cover all years, in the shop's currency.\n\n- **Furniture** sells few units but makes a lot from each one. It's second in revenue even though it sold only 49 units.\n- **Office** is the opposite. It sold the second-most units (257) but brought in the least revenue apart from Accessories.\n- **Accessories** has sold only one unit in total."
+    },
+    {
+      "id": "question-aov",
+      "prompt": "What's our average order value?",
+      "expected": "answer_business_question",
+      "called": [
+        "answer_business_question",
+        "get_company_settings"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "Your average order value is **$149.04**, across all 167 orders on record.\n\n- **Smallest order:** $4.50\n- **Largest order:** $473.50\n\nYour settings count an order of $1,000 or more as a \"large sale,\" and no order has reached that yet. Even the biggest one is less than half of it.\n\nI can also get the figure for a single year, like 2026."
+    },
+    {
+      "id": "find-laptop-stand",
+      "prompt": "Do we sell anything to raise my laptop screen?",
+      "expected": "find_products",
+      "called": [
+        "find_products",
+        "answer_business_question"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "The catalog search couldn't run because none of the products have descriptions yet. I'll check the product names instead. Yes, we sell a **Laptop stand** for **39**. It's selling steadily, with 61 units sold so far.\n\nThe only other product that might be related is the **Monitor arm** (59). Going by the name, it's made for monitors, not laptops, so I wouldn't recommend it for raising a laptop.\n\nI found these by reading through product names. The product search tool couldn't help because none of our products have descriptions yet. If you'd like that search to work in future, ask whoever runs the Stockroom server to add product descriptions and make them searchable."
+    },
+    {
+      "id": "schema-orders",
+      "prompt": "How is the orders table designed?",
+      "expected": "describe_schema",
+      "called": [
+        "describe_schema"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "The **orders** table has one row per order, recording **who bought and when**. Your company has **167 orders** in it.\n\n**Columns**\n| Column | Type | Meaning |\n|---|---|---|\n| `org_id` | text, required | Which company the order belongs to |\n| `order_id` | text, required | The order number, like `SO-1042` |\n| `customer_id` | integer, required | The customer who placed the order |\n| `order_date` | date, required | The day the order was placed |\n\n**Constraints**\n- **Primary key `(org_id, order_id)`:** an order number can only appear once within a company. Because `org_id` is part of the key, two companies can use the same order number without clashing.\n- **Foreign key `(org_id, customer_id)` → `customers`:** every order must point to a real customer in the same company. That stops orders without a customer, and orders linked to another company's customer.\n- **Check on `order_id`:** order numbers must be `SO-` followed by digits.\n\n**What the table leaves out**\n- **What was bought:** the products and quantities are stored in a separate table, `order_items`, with one row per order line. That's normalization at work: an order with several products doesn't repeat the customer and date on every line.\n- **Customer details:** name, city and so on are only in `customers`. If a customer moves, you change it in one place and every order picks it up.\n- **Order total:** there's no total column. Totals are presumably added up from the lines in `order_items`, so they can't fall out of step with what was actually ordered.\n\nI can also describe `order_items` or `customers`, or show how the old flat spreadsheet gave inconsistent answers that this design prevents."
+    },
+    {
+      "id": "policy-discount",
+      "prompt": "Can I give a new client 15% off?",
+      "expected": "search_sales_policy",
+      "called": [
+        "search_sales_policy"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "I can't answer that from your company's rules yet, because no sales policy documents have been loaded into Stockroom. The search had nothing to look through, so I couldn't find any rule about discounts for new clients.\n\nI'm not going to guess, since general business habits may not match what your company allows. For now you can:\n\n- **Ask your sales manager or a company admin** whether a 15% discount for new clients is allowed.\n- **Get the policies loaded:** a company admin can add your discount, returns, credit and payment-terms documents to Stockroom. Once they're in, I can answer questions like this and point you to the exact rule."
+    },
+    {
+      "id": "events-whats-new",
+      "prompt": "Anything new since I last checked? Any new orders come in?",
+      "expected": "list_recent_events",
+      "called": [
+        "list_recent_events",
+        "list_orders"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "No, nothing new. The activity log shows no new orders and no sales-target alerts.\n\nTo double-check, I looked at the order list itself. The latest order was placed almost a year ago:\n\n| Order | Date | Customer | Lines | Total |\n|---|---|---|---|---|\n| SO-1160 | 2025-12-27 | Hina Raza | 3 | 165.98 |\n| SO-1159 | 2025-12-25 | Lukas Schmidt | 1 | 6.00 |\n| SO-1158 | 2025-12-23 | Sara Malik | 2 | 258.50 |\n| SO-1157 | 2025-12-20 | Chen Wei | 3 | 173.99 |\n| SO-1156 | 2025-12-18 | Ayesha Khan | 1 | 17.98 |\n\nThat means no orders have been recorded in all of 2026. If orders are coming in some other way, they may not be reaching Stockroom.\n\nI've saved a marker, so next time I can show you only what's happened since today."
+    },
+    {
+      "id": "team-members",
+      "prompt": "Who is on our team in Stockroom, and what are their roles?",
+      "expected": "list_company_members",
+      "called": [
+        "list_company_members"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "Your company has only one person in Stockroom right now:\n\n| Name | Email | Role | Joined |\n|---|---|---|---|\n| Stockroom Evals | evals-f3adcb0a@example.com | Admin | 2026-12-09 |\n\nNo one else has joined yet, so this account is the only admin."
+    },
+    {
+      "id": "settings-read",
+      "prompt": "Which currency are we set up with, and when does our fiscal year start?",
+      "expected": "get_company_settings",
+      "called": [
+        "get_company_settings"
+      ],
+      "toolErrors": 0,
+      "answered": true,
+      "outcome": "pass",
+      "model": "claude-opus-5-5",
+      "answer": "Your company uses **US dollars (USD)**, and your **fiscal year starts in January**, so it runs with the calendar year.\n\nThe same settings also show:\n- Any order of $1,000 or more counts as a large sale.\n- You don't have a monthly sales target, so you won't get alerts when a month's sales reach a target.\n- These settings were last changed today, December 9, 2026, at 03:22 UTC."
+    }
+  ]
+}
