@@ -454,7 +454,12 @@ One slip on the way: a click in ChatGPT's plugin list opened Linear's sign-in pa
 ### Not done yet
 
 - (Done: the ChatGPT orders table shows the Products column after "Refresh tools".)
-- Screenshots `claude.png` and `chatgpt.png` (passing CI, the eval results, a trace of a tool call), the tag `step-17-done` and its push (the Reflection is below).
+- Screenshots (taken 2026-12-09 from the browser pane, in this folder):
+  - `claude.png`: the claude.ai chat "2024 sales report" (learn-mcp-step-17's report widget), and below it the trace of that chat's `start_sales_report` call (`660d1c72…`: D1, the rate-limit Durable Object, `db.transaction`, `workflow.create`, `queue.send`).
+  - `chatgpt.png`: a new ChatGPT chat, "What did sara.malik@example.com order?", with the orders table's Products column.
+  - `ci.png`: the passing CI run (run #2, re-run): every step green, **Test Files 50 passed (50), Tests 663 passed (663)**.
+  - `evals.png`: the eval results in `evals/manual-pass.md`: claude.ai 30 of 30, ChatGPT 30 of 30 after the fixes.
+- Still to do: the tag `step-17-done` and its push (the Reflection is below).
 - (Done 2026-12-09: `.dev.vars.ci` deleted, the values live only in the GitHub secrets.)
 - Test data this left in "bob's company": a 2024 report waiting for approval.
 
