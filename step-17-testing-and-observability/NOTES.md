@@ -411,11 +411,15 @@ GitHub only runs workflows from the repo root's `.github/workflows/`, which alre
   | `STEP17_CI_HYPERDRIVE_URL` | `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` | `stockroom_app`, `neondb` |
   | `STEP17_CI_HYPERDRIVE_DEDICATED_1_URL` | `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1` | `stockroom_app`, `tenant_dedicated_1` |
 
-  No secret is in the workflow file. If any of the four is missing, a step fails the job on purpose, so the cross-tenant suite can't be skipped without anyone noticing.
+  No secret is in the workflow file. If any of the four is missing, or isn't a `postgresql://user:password@host/database` URL, a step fails the job on purpose and names the secret (never its value), so the cross-tenant suite can't be skipped without anyone noticing.
 - **Set up (2026-12-09):** the Neon branch `step-17-ci` (`br-restless-silence-bgy4sbyq`, endpoint `ep-polished-flower-bg9vi7oe`, from `step-17-dev`, Auto-delete: Never) was made in the Neon Console. It inherits `step-17-dev`'s data and passwords, so the four values are `.dev.vars`' strings with the host changed. They were written to `.dev.vars.ci` (git-ignored, never printed), and each was checked to connect as the right role to the right database. The learner added the four secrets in the fork herself; delete `.dev.vars.ci` once they're in. **`learn-mcp-3` now has all 10 of the free plan's branches.**
 - **No Cloudflare login and no Workers AI in CI:** the tests already run with `remoteBindings: false` and the offline test embedder (`vitest.config.ts`).
 - **One run at a time** (`concurrency: step-17-ci`), because the runs share one Neon branch; a 45-minute limit (the suite takes about 16 minutes locally).
-- **Not run on GitHub yet:** CI starts with the first push. The same steps were run locally after the deploy (2026-12-09, against `step-17-dev` from `.dev.vars`): `npm run typecheck` passes, `npm run check:architecture` passes, and `npm test` passes **663 of 663 tests in 50 files, none skipped** (the cross-tenant suite included), in 942 s.
+- **On GitHub (2026-12-09):**
+  - [Run #1](https://github.com/AnilaWaqar/learn-mcp/actions/runs/48285503360) (commit `6f4c5c5`) failed at the guard step: the secrets weren't saved yet. Its re-run, after they were added, got past the guard but every test file stopped at start with `TypeError: Invalid URL`: the pasted values weren't URLs.
+  - So the guard was made to check each value is a `postgresql://` URL and to name a bad one (commit `4cfa7b3`). [Run #2](https://github.com/AnilaWaqar/learn-mcp/actions/runs/48297903513) then failed at the guard and named all four.
+  - The four values were pasted again, each straight from `.dev.vars.ci`, and run #2's re-run (attempt 2) **passed: typecheck, the architecture check, the guard and the tests with the cross-tenant suite on `step-17-ci`, in 11 min 37 s.**
+- **Locally:** the same steps were run locally after the deploy (2026-12-09, against `step-17-dev` from `.dev.vars`): `npm run typecheck` passes, `npm run check:architecture` passes, and `npm test` passes **663 of 663 tests in 50 files, none skipped** (the cross-tenant suite included), in 942 s.
 
 ### The deploy
 
@@ -450,7 +454,8 @@ One slip on the way: a click in ChatGPT's plugin list opened Linear's sign-in pa
 ### Not done yet
 
 - The ChatGPT orders table: Refresh the plugin in ChatGPT and run "What did sara.malik@example.com order?" again to see the Products column.
-- Screenshots `claude.png` and `chatgpt.png` (passing CI, the eval results, a trace of a tool call), the Reflection, the commit, the tag `step-17-done` and the push.
+- Screenshots `claude.png` and `chatgpt.png` (passing CI, the eval results, a trace of a tool call), the Reflection, the tag `step-17-done` and its push.
+- Delete `.dev.vars.ci` now that the secrets are in GitHub (asked first).
 - Test data this left in "bob's company": a 2024 report waiting for approval.
 
-**Prompt 7 is done, apart from the list above.** Nothing is committed yet.
+**Prompt 7 is done, apart from the list above.** Committed and pushed in `6f4c5c5` and `4cfa7b3`; CI passes.
