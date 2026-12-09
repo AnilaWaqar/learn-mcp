@@ -1,0 +1,197 @@
+# Step 18: test every push, then release main to staging and production
+# (step-18-deploy-and-test/DEPLOYMENT.md). It extends step 17's CI:
+#
+#   test         every push to any branch: typecheck, architecture, all tests
+#   staging      main only, after test: migrate and deploy staging, then the
+#                release checks on it (smoke test, cross-tenant suite, evals)
+#   production   after staging's checks AND a person's approval
+#
+# Each job runs in a GitHub environment of the same purpose (ci, staging,
+# production; repo Settings > Environments), and each environment has its own
+# secrets under the same names. So a test run can't read staging's secrets, and
+# nothing can read production's before the approval: that is the "Required
+# reviewers" rule on the production environment, set on github.com, not here.
+#
+# Secrets are given only to the steps that use them, never to `npm ci`, which
+# runs code from other people's packages.
+name: step-18 release
+
+on:
+  push:
+    paths:
+      - "step-18-deploy-and-test/**"
+      - ".github/workflows/step-18-release.yml"
+      # Notes and screenshots can't change the server, and each release run
+      # pays for an eval run.
+      - "!step-18-deploy-and-test/NOTES.md"
+      - "!step-18-deploy-and-test/*.png"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: step-18-deploy-and-test
+
+env:
+  # Not a secret. It also stops Wrangler from guessing an account.
+  CLOUDFLARE_ACCOUNT_ID: 165b9fcfbf3c29fccfa076447359df6c
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ci
+    # The runs share one Neon branch (step-18-ci), so they take turns.
+    concurrency:
+      group: step-18-test
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Architecture check (ARCHITECTURE.md)
+        run: npm run check:architecture
+      - name: Tests, with the cross-tenant suite (Neon step-18-ci)
+        env: &database
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_DEDICATED_1: ${{ secrets.DATABASE_URL_DEDICATED_1 }}
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: ${{ secrets.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE }}
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1: ${{ secrets.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1 }}
+        # Without its database the cross-tenant suite is skipped, not failed,
+        # so a missing secret has to stop the job first.
+        run: |
+          node scripts/require-env.ts DATABASE_URL DATABASE_URL_DEDICATED_1 CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1
+          npm test
+
+  staging:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: staging
+      url: https://learn-mcp-step-18-staging.stockroom-fde.workers.dev
+    # Deploy and checks are one job, so another push can't replace the version
+    # on staging while this one is being checked.
+    concurrency:
+      group: step-18-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Fail early if a secret is missing
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_DEDICATED_1: ${{ secrets.DATABASE_URL_DEDICATED_1 }}
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: ${{ secrets.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE }}
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1: ${{ secrets.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node scripts/require-env.ts DATABASE_URL DATABASE_URL_DEDICATED_1 CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1 CLOUDFLARE_API_TOKEN ANTHROPIC_API_KEY
+      # Migrations first: they only add, so the version still running keeps
+      # working (DEPLOYMENT.md, Releases and rollbacks).
+      - name: Migrate staging
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_DEDICATED_1: ${{ secrets.DATABASE_URL_DEDICATED_1 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npm run auth:migrate:staging
+          node scripts/migrate.ts --all
+      - name: Deploy staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npm run deploy:staging -- --message "commit $GITHUB_SHA"
+      - name: Smoke test, with the live cross-company check
+        env:
+          EVAL_SERVER_URL: https://learn-mcp-step-18-staging.stockroom-fde.workers.dev
+          EVAL_EMAIL: ${{ secrets.EVAL_EMAIL }}
+          EVAL_PASSWORD: ${{ secrets.EVAL_PASSWORD }}
+          EVAL_CLIENT_ID: ${{ secrets.EVAL_CLIENT_ID }}
+          SMOKE_OTHER_EMAIL: ${{ secrets.SMOKE_OTHER_EMAIL }}
+          SMOKE_OTHER_PASSWORD: ${{ secrets.SMOKE_OTHER_PASSWORD }}
+          SMOKE_REQUIRE_OTHER: "1"
+          SMOKE_MIN_ORDERS: "20"
+        run: npm run smoke
+      - name: Cross-tenant suite against staging's databases
+        env: *database
+        run: npm run test:tenancy
+      - name: Evals against staging, blocking below evals/gate.json
+        env:
+          EVAL_SERVER_URL: https://learn-mcp-step-18-staging.stockroom-fde.workers.dev
+          EVAL_EMAIL: ${{ secrets.EVAL_EMAIL }}
+          EVAL_PASSWORD: ${{ secrets.EVAL_PASSWORD }}
+          EVAL_CLIENT_ID: ${{ secrets.EVAL_CLIENT_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npm run evals:gate
+      # On the run's page, so the person who approves production can read them.
+      - name: Show the eval results
+        if: always()
+        run: if [ -f evals/results.md ]; then cat evals/results.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+  production:
+    needs: staging
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://learn-mcp-step-18.stockroom-fde.workers.dev
+    concurrency:
+      group: step-18-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # An approval can come days later. If main has newer step 18 code by then,
+      # approve that run instead of putting an older version over it.
+      - name: Refuse if main has newer step 18 code
+        working-directory: .
+        run: |
+          git fetch --depth=1 origin main
+          git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- step-18-deploy-and-test .github/workflows/step-18-release.yml ':!step-18-deploy-and-test/NOTES.md' ':!step-18-deploy-and-test/*.png' || {
+            echo "::error::main has newer step 18 code. Approve the latest run instead."
+            exit 1
+          }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Migrate production
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_DEDICATED_1: ${{ secrets.DATABASE_URL_DEDICATED_1 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node scripts/require-env.ts DATABASE_URL DATABASE_URL_DEDICATED_1 CLOUDFLARE_API_TOKEN
+          npm run auth:migrate:production
+          node scripts/migrate.ts --all
+      - name: Deploy production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npm run deploy:production -- --message "commit $GITHUB_SHA"
+      - name: Smoke test production
+        env:
+          EVAL_SERVER_URL: https://learn-mcp-step-18.stockroom-fde.workers.dev
+          EVAL_EMAIL: ${{ secrets.EVAL_EMAIL }}
+          EVAL_PASSWORD: ${{ secrets.EVAL_PASSWORD }}
+          EVAL_CLIENT_ID: ${{ secrets.EVAL_CLIENT_ID }}
+        run: npm run smoke

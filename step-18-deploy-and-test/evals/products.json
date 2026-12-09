@@ -1,0 +1,13 @@
+{
+  "about": "Product questions for find_products, to decide whether search by words should sit beside search by meaning (book lesson 19.14). Three ask for a product by its CODE (A5, USB-C, 15in), three by what it's for, and two for products the demo catalog doesn't have, which must abstain. Run with npm run eval:products (needs step-18-dev in .dev.vars: the descriptions come from the database).",
+  "questions": [
+    { "question": "Do we stock the A5 one?", "expect": "Notebook A5", "kind": "code" },
+    { "question": "I need a USB-C lead", "expect": "USB-C cable 1m", "kind": "code" },
+    { "question": "Have we got anything for a 15in machine?", "expect": "Laptop sleeve 15in", "kind": "code" },
+    { "question": "a lamp to light my desk when I work late", "expect": "Desk lamp", "kind": "meaning" },
+    { "question": "a way to raise my laptop screen to eye level", "expect": "Laptop stand", "kind": "meaning" },
+    { "question": "something to keep my cables and pens tidy", "expect": "Desk organizer", "kind": "meaning" },
+    { "question": "something for keeping vaccines cold", "expect": "abstain", "kind": "not stocked" },
+    { "question": "a forklift for the warehouse", "expect": "abstain", "kind": "not stocked" }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "about": "The release gate (npm run evals:gate, step 18): the fewest prompts that must pass against staging before a release. `of` is the whole eval set, so a run that skipped prompts fails too. Step 17 scored 30 of 30 and 11 of 11. One or two misses in tool choice can be chance; more is a change worth reading. The connector part runs real read-only tools, so it has to be perfect.",
+  "choice": { "atLeast": 28, "of": 30 },
+  "connector": { "atLeast": 11, "of": 11 }
+}
