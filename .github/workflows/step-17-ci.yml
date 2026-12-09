@@ -57,8 +57,10 @@ jobs:
       - run: npm run typecheck
       - name: Architecture check (ARCHITECTURE.md)
         run: npm run check:architecture
-      - name: Fail if the database secrets are missing
-        # Without them the cross-tenant suite would be skipped, not run.
+      - name: Fail if the database secrets are missing or malformed
+        # Without them the cross-tenant suite would be skipped, not run. A
+        # pasted value that isn't a postgresql:// URL (for example with the
+        # name and "=" still in front) is caught here, by name, never printed.
         run: |
           missing=0
           for name in DATABASE_URL DATABASE_URL_DEDICATED_1 \
@@ -66,6 +68,9 @@ jobs:
             CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_DEDICATED_1; do
             if [ -z "${!name}" ]; then
               echo "::error::Missing secret for $name (see the top of this workflow)"
+              missing=1
+            elif ! NAME="$name" node -e 'const u = new URL(process.env[process.env.NAME]); if (u.protocol !== "postgresql:" || !u.hostname || !u.password) process.exit(1)' 2>/dev/null; then
+              echo "::error::The secret for $name is not a postgresql://user:password@host/database URL. Paste only the part after '=' from .dev.vars.ci"
               missing=1
             fi
           done
