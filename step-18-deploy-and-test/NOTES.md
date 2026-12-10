@@ -105,4 +105,27 @@ Done by hand after staging passed the smoke test, the cross-tenant suite and the
 - Environments `ci`, `staging` and `production` exist in the fork. `staging` and `production` accept deployments from `main` only.
 - All 21 secrets are set: 4 in `ci`, 11 in `staging`, 6 in `production`, the same names the workflow asks for. 18 were uploaded from git-ignored files with the GitHub CLI. The learner added the two Cloudflare tokens and the Anthropic key.
 - `production` has the learner as required reviewer, with self-review allowed, so a run waits for approval before it deploys there.
-- The pipeline's first run needs a push.
+
+### The pipeline's first run (2026-12-09 UTC, commit `29b9000`)
+
+[Run 48422848868](https://github.com/AnilaWaqar/learn-mcp/actions/runs/48422848868):
+
+- **`test` passed:** 683 of 683 tests in 52 files, the green full run that was still owed.
+- **`staging` passed:** deployed version `27c68484-ed39-4d1a-b595-38ab560c7e9d`, then the smoke test with the live cross-company check, the cross-tenant suite on staging's databases, and the evals with the gate: 30 of 30 for tool choice, 11 of 11 through the connector, about US$1.12. So staging's Cloudflare token has enough permissions.
+- **`production` waited for approval,** then passed: the learner approved it, the databases needed no migration, version `fde9dcf1-8221-4e8b-b63e-1552b0a18bd9` was deployed and the smoke test passed. The version it replaced is `89dae3bf-8cce-4adc-a435-60fc0b74d101`, the first deploy by hand.
+
+## Prompt 5: the cross-client test plan (2026-12-10)
+
+`TEST-PLAN.md` has 40 checks in 6 parts, covering all 32 tools production lists and the 4 widgets, with a column for each of claude.ai, Claude Desktop and ChatGPT. Claude Desktop was not run: the submission checklist asks for claude.ai or Claude Desktop. Results and problems are recorded in the plan itself.
+
+**claude.ai (2026-12-10):** 40 of 40 checks pass. All four widgets appeared, every confirmation form held the action until the learner typed the word, and a removed member's token got 403 on the next call.
+
+**ChatGPT (2026-12-10, free plan):** 40 of 40 checks pass, with all four widgets. ChatGPT has no confirmation form, so the server's two-call fallback asked in the chat, and the learner typed each word. ChatGPT also asks its own "Allow once" before most changes. Two things it showed, both in `TEST-PLAN.md`: it flags the description of `approve_report` as a "Suspicious Instruction", and in the fallback the model can reuse an earlier yes.
+
+**What the plan found:** production's sign-in can fail with HTTP 503, because checking a password needs more than the free plan's 10 ms of CPU. Details are under "Problems found" in `TEST-PLAN.md`.
+
+## Prompt 6: releases and the practice rollback (2026-12-10)
+
+`RELEASE.md` is the release checklist: versioning, what to check first, everyone at once or 10% first, what to watch afterwards, and rollback. `CHANGELOG.md` starts with 1.0.0.
+
+**Practice rollback, on staging:** back to version `777b547a` in 9.5 seconds, then forward to `27c68484`. The smoke test passed before, between and after. Production wasn't touched. The gradual rollout commands were only dry-run.

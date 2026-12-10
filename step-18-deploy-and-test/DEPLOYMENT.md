@@ -1,6 +1,6 @@
 # Deployment: dev, staging and production
 
-**Status (2026-12-09):** the environments are built, and staging and production are live, both deployed by hand. The pipeline is written but hasn't run on GitHub, and the release process (prompt 6) is still a plan.
+**Status (2026-12-09):** the environments are built, staging and production are live, and the pipeline has released to both (first run 2026-12-09 UTC). The release process is in `RELEASE.md`.
 
 ## The three environments
 
@@ -78,7 +78,7 @@ All Neon branches in `learn-mcp-4` start with the same `neondb_owner` password, 
 
 ## The pipeline
 
-`.github/workflows/step-18-release.yml` (written in prompt 4; it hasn't run on GitHub yet):
+`.github/workflows/step-18-release.yml` (written in prompt 4):
 
 1. **`test`, on every push that touches step 18:** typecheck, architecture check, and all tests on the CI-only Neon branch, `step-18-ci`. Pushes that change only `NOTES.md` or a screenshot are skipped.
 2. **`staging`, on `main` if the tests pass:** migrate staging (D1 and both Neon databases), deploy it, then run the release checks:
@@ -101,12 +101,14 @@ Repo **Settings > Environments**. Each environment has its own secrets, under th
 | `SMOKE_OTHER_EMAIL`, `SMOKE_OTHER_PASSWORD` | | Yes | |
 
 - **Protection rules.** `production`: **Required reviewers**, with yourself, and leave "Prevent self-review" off, or you can't approve your own push. `staging` and `production`: allow deployments from `main` only.
-- **The Cloudflare tokens,** one each for staging and production, expire on **2027-03-10**: make new ones before then, or deploys fail. They start from the "Edit Cloudflare Workers" template, limited to this account. Added: D1 Edit, Queues Edit, Hyperdrive Read, Workers AI Read. Removed, because this server doesn't use them: Zone routes, R2, Pages, Containers, Builds, Agents. The first run will show whether that is enough.
+- **The Cloudflare tokens,** one each for staging and production, expire on **2027-03-10**: make new ones before then, or deploys fail. They start from the "Edit Cloudflare Workers" template, limited to this account. Added: D1 Edit, Queues Edit, Hyperdrive Read, Workers AI Read. Removed, because this server doesn't use them: Zone routes, R2, Pages, Containers, Builds, Agents. The first run showed that this is enough.
 - **A limit of these tokens:** their permissions cover the whole account, so staging's token could also change production's Worker. Two tokens let you revoke one alone, but they don't isolate the environments. For a real client, put production in its own Cloudflare account.
 - **Administrators can still bypass the approval** (a checkbox on the `production` environment). Untick it to make the approval binding for everyone.
 - **The first production deploy was by hand** (2026-12-09), because the Worker needs its secrets and a test user before the pipeline can check it.
 
 ## Releases and rollbacks (prompt 6)
+
+The checklist is `RELEASE.md`, and `CHANGELOG.md` lists the releases. The rules behind them:
 
 - **The first deploy of each environment is a full `wrangler deploy`,** because it creates the Durable Object class. Later releases can upload a version and give it 10% of requests, then 100%.
 - **A rollback changes code only.** It doesn't undo data, migrations or resources, and Cloudflare blocks it across a Durable Object class change ([rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)).
