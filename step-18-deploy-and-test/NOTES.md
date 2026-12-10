@@ -129,3 +129,9 @@ Done by hand after staging passed the smoke test, the cross-tenant suite and the
 `RELEASE.md` is the release checklist: versioning, what to check first, everyone at once or 10% first, what to watch afterwards, and rollback. `CHANGELOG.md` starts with 1.0.0.
 
 **Practice rollback, on staging:** back to version `777b547a` in 9.5 seconds, then forward to `27c68484`. The smoke test passed before, between and after. Production wasn't touched. The gradual rollout commands were only dry-run.
+
+## Reflection
+
+- **What I learned:** I learned to test every change on staging first, so faulty code doesn't reach customers.
+- **What was hard and how I got past it:** Sign-in on production failed with a 503 error. I waited and tested again, and it worked. The cause was the free plan's CPU limit, so it isn't fully solved yet.
+- **What I will learn next on my own:** I will practise rolling back the server after a database change, because a rollback brings back the old code but not the old data.
