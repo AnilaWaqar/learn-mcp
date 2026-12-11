@@ -1,0 +1,45 @@
+# Step 19: on every push (and pull request inside the fork) that touches step 19,
+# type-check, run the architecture check (ARCHITECTURE.md) and run the tests
+# that need no database, in the Workers runtime.
+#
+# It uses no secrets and deploys nothing. The tests that need Neon, most of the
+# cross-tenant suite among them, are SKIPPED here: a green run is not proof of
+# tenant isolation. Run `npm test` locally, on the step-19-dev branch, before
+# every commit and deploy (DEPLOYMENT.md says why).
+name: step-19 CI
+
+on:
+  push:
+    paths:
+      - "step-19-generative-ui-dashboard/**"
+      - ".github/workflows/step-19-ci.yml"
+      - "!step-19-generative-ui-dashboard/NOTES.md"
+      - "!step-19-generative-ui-dashboard/*.png"
+  pull_request:
+    paths:
+      - "step-19-generative-ui-dashboard/**"
+      - ".github/workflows/step-19-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: step-19-generative-ui-dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-19-generative-ui-dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Architecture check (ARCHITECTURE.md)
+        run: npm run check:architecture
+      - name: Tests that need no database
+        run: npm run test:offline

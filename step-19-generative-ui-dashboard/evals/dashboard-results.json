@@ -1,0 +1,276 @@
+{
+  "about": "What was seen for each prompt in evals/dashboard.json, per client: the first Stockroom tool the model called, the panel kinds (show_dashboard only) and whether the screen appeared. npm run evals:dashboard scores it and writes evals/dashboard-results.md.",
+  "runs": {
+    "claude": {
+      "date": "2026-12-11",
+      "app": "claude.ai (web)",
+      "model": "Sonnet 5.5, medium"
+    },
+    "chatgpt": {
+      "date": "2026-12-11",
+      "app": "chatgpt.com (web), custom MCP server picked with @learn-mcp-step-19",
+      "model": "ChatGPT default (free plan)"
+    }
+  },
+  "observations": {
+    "claude": {
+      "dash-quarter": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "trend",
+          "ranking"
+        ],
+        "screen": true,
+        "note": "Loaded the sales-dashboard skill first."
+      },
+      "dash-morning": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "draft",
+          "imports",
+          "reports"
+        ],
+        "screen": true
+      },
+      "dash-draft-import": {
+        "tool": "show_dashboard",
+        "panels": [
+          "draft",
+          "imports"
+        ],
+        "screen": true,
+        "note": "First run failed: view_draft, then a past-chat search and the step 18 connector's get_import_status. After the description fix (version c3c4e32d), with step 18 still on, it failed the same way. With only the step 19 connector on: show_dashboard (draft, imports), one screen."
+      },
+      "dash-year": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "ranking",
+          "orders"
+        ],
+        "screen": true
+      },
+      "dash-month-compare": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "ranking",
+          "ranking",
+          "orders"
+        ],
+        "screen": true,
+        "note": "November custom range, compared with October by the server."
+      },
+      "review-month": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "ranking",
+          "ranking",
+          "orders"
+        ],
+        "screen": true,
+        "note": "Followed the monthly-sales-review skill's one dashboard call."
+      },
+      "dash-heading": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "trend",
+          "ranking",
+          "forecast"
+        ],
+        "screen": true
+      },
+      "dash-reports": {
+        "tool": "show_dashboard",
+        "panels": [
+          "reports"
+        ],
+        "screen": true,
+        "note": "Then also called the step 18 connector's get_report_status (step 18 is on in this account too)."
+      },
+      "forecast-quarter": {
+        "tool": "get_sales_forecast",
+        "screen": true
+      },
+      "forecast-six": {
+        "tool": "get_sales_forecast",
+        "screen": true
+      },
+      "top-customers": {
+        "tool": "get_sales_summary",
+        "screen": true
+      },
+      "revenue-by-month": {
+        "tool": "get_sales_summary",
+        "screen": true
+      },
+      "top-products": {
+        "tool": "get_sales_summary",
+        "screen": true
+      },
+      "customer-orders": {
+        "tool": "list_orders",
+        "screen": true
+      },
+      "product-orders": {
+        "tool": "list_orders",
+        "screen": true
+      },
+      "new-order": {
+        "tool": "open_order_form",
+        "screen": true
+      },
+      "policy-discount": {
+        "tool": "search_sales_policy",
+        "screen": false,
+        "note": "Abstained: this company has no policy documents loaded."
+      },
+      "category-revenue": {
+        "tool": "answer_business_question",
+        "screen": false
+      },
+      "draft-only": {
+        "tool": "view_draft",
+        "screen": false,
+        "note": "Also called step 18's view_draft (step 18 is on in this account too)."
+      },
+      "settings-currency": {
+        "tool": "get_company_settings",
+        "screen": false
+      }
+    },
+    "chatgpt": {
+      "dash-quarter": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "trend",
+          "ranking"
+        ],
+        "screen": true,
+        "note": "Panels read from the screen: KPI cards, revenue by month, top 5 products."
+      },
+      "dash-morning": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "draft",
+          "imports",
+          "reports"
+        ],
+        "screen": true,
+        "note": "First run (version c3c4e32d): kpis, orders, imports, reports, with no draft panel. After the description fix (version 0292e29d) and Refresh tools: kpis, draft, imports, reports."
+      },
+      "dash-draft-import": {
+        "tool": "show_dashboard",
+        "panels": [
+          "draft",
+          "imports"
+        ],
+        "screen": true
+      },
+      "dash-year": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "ranking",
+          "orders"
+        ],
+        "screen": true
+      },
+      "dash-month-compare": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "ranking"
+        ],
+        "screen": true
+      },
+      "review-month": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "ranking",
+          "orders"
+        ],
+        "screen": true
+      },
+      "dash-heading": {
+        "tool": "show_dashboard",
+        "panels": [
+          "kpis",
+          "trend",
+          "ranking",
+          "forecast"
+        ],
+        "screen": true,
+        "note": "First run (version c3c4e32d): a kpis, trend and ranking dashboard, then a separate get_sales_forecast (two screens). After the description fix (version 0292e29d) and Refresh tools: one dashboard with a forecast panel."
+      },
+      "dash-reports": {
+        "tool": "show_dashboard",
+        "panels": [
+          "reports"
+        ],
+        "screen": true
+      },
+      "forecast-quarter": {
+        "tool": "get_sales_forecast",
+        "screen": true,
+        "note": "ChatGPT pointed out the estimate covers Jan to Mar 2026 (after the last month with sales), not the next calendar quarter."
+      },
+      "forecast-six": {
+        "tool": "get_sales_forecast",
+        "screen": true
+      },
+      "top-customers": {
+        "tool": "get_sales_summary",
+        "screen": true
+      },
+      "revenue-by-month": {
+        "tool": "get_sales_summary",
+        "screen": true
+      },
+      "top-products": {
+        "tool": "get_sales_summary",
+        "screen": true
+      },
+      "customer-orders": {
+        "tool": "list_orders",
+        "screen": true,
+        "note": "ChatGPT's own text gave the total as 2,259.90; the tool and table say 2,258.90."
+      },
+      "product-orders": {
+        "tool": "list_orders",
+        "screen": true
+      },
+      "new-order": {
+        "tool": "open_order_form",
+        "screen": true
+      },
+      "policy-discount": {
+        "tool": "search_sales_policy",
+        "screen": false,
+        "note": "Abstained: no policy documents in this company. Tool name from the server log."
+      },
+      "category-revenue": {
+        "tool": "answer_business_question",
+        "screen": false,
+        "note": "Tool name from the server log."
+      },
+      "draft-only": {
+        "tool": "view_draft",
+        "screen": false,
+        "note": "Tool name from the server log."
+      },
+      "settings-currency": {
+        "tool": "get_company_settings",
+        "screen": false,
+        "note": "Tool name from the server log."
+      }
+    }
+  }
+}

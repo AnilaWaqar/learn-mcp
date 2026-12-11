@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Widget preview host</title>
+    <style>
+      body { font: 14px system-ui, sans-serif; margin: 16px; background: #fafaf9; color: #1c1917; }
+      body.dark { background: #0c0a09; color: #f5f5f4; }
+      iframe { width: 100%; max-width: 760px; border: 1px solid #d6d3d1; border-radius: 10px; background: transparent; }
+      #log { font: 12px ui-monospace, monospace; white-space: pre-wrap; max-width: 760px; }
+    </style>
+  </head>
+  <body>
+    <p id="title"></p>
+    <iframe id="widget" sandbox="allow-scripts" title="Widget"></iframe>
+    <p>Host log:</p>
+    <div id="log"></div>
+    <script type="module" src="./host.ts"></script>
+  </body>
+</html>

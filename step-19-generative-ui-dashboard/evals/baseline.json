@@ -1,0 +1,14 @@
+{
+  "@cf/baai/bge-m3": {
+    "threshold": 0.525,
+    "found": 10,
+    "abstained": 2,
+    "of": "10 answerable, 2 off-topic"
+  },
+  "test-lexicon-v1": {
+    "threshold": 0.3,
+    "found": 5,
+    "abstained": 2,
+    "of": "10 answerable, 2 off-topic"
+  }
+}

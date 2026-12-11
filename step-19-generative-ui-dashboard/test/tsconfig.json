@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // Adds the cloudflare:test module used by the tests.
+    // vite/client adds import.meta.glob, which test/embed.test.ts uses to read
+    // the policy files (workerd, where the tests run, has no file system).
+    "types": ["@cloudflare/vitest-plugin/types", "vite/client"]
+  },
+  "include": ["./**/*.ts", "../tests/**/*.ts", "../src/**/*.ts", "../worker-configuration.d.ts"]
+}
