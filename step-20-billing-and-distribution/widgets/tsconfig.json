@@ -1,0 +1,21 @@
+{
+  // The widgets run in a browser (the host's sandboxed iframe), not in the
+  // Worker, so they get the DOM types and React's JSX, and nothing from
+  // Cloudflare. Checked by `npm run typecheck`; Vite builds them.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // vite/client adds the types for importing .css files.
+    "types": ["vite/client"]
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}
