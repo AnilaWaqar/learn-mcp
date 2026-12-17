@@ -18,7 +18,7 @@ The readiness check was added to the bootcamp after I had already started the st
 
 | Check | Passed? | What I read |
 | --- | --- | --- |
-| 1. Git and GitHub | not taken yet | |
+| 1. Git and GitHub | Yes (2026-12-17) | Nothing needed. In GitHub Desktop I read the diff of `NOTES.md`, committed it to `main` as `step-00: readiness check`, tagged it `step-00-done` and pushed both to my fork. |
 | 2. The terminal | Yes (2026-12-17) | Nothing needed |
 | 3. Reading TypeScript | Yes (2026-12-17) | Nothing needed |
 | 4. HTTP, JSON and APIs | Yes (2026-12-17) | Nothing needed |
